@@ -96,7 +96,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.8.0';
+const appVer = '1.8.1';
 int netQ(Map<String, dynamic> l) => (l['q'] as int) - ((l['rq'] ?? 0) as int);
 String fa(String s) => s.replaceAllMapped(RegExp(r'[0-9]'), (m) => _fd[int.parse(m[0]!)]);
 String en(String s) {
@@ -523,6 +523,7 @@ class _HomeState extends State<Home> {
   String sort = 'name';
   String? catF;
   bool lowOnly = false, oldOnly = false;
+  bool showVals = false; // ارزش موجودی (خرید/فروش) پیش‌فرض مخفی است
 
   List<Product> get shown {
     final k = norm(q);
@@ -545,7 +546,8 @@ class _HomeState extends State<Home> {
 
   Future<void> go(Widget w) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => w));
-    setState(() {});
+    if (!mounted) return;
+    setState(() => showVals = false);
   }
 
   Future<void> scan() async {
@@ -855,17 +857,21 @@ class _HomeState extends State<Home> {
               stat('تعداد کالا', fa('${items.length}'), purple),
               Expanded(
                 child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(money(stockVal), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.teal)),
-                      const SizedBox(height: 2),
-                      const Text('ارزش موجودی (خرید)', style: TextStyle(fontSize: 11)),
-                      const SizedBox(height: 8),
-                      Text(money(sellVal), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.indigo)),
-                      const SizedBox(height: 2),
-                      const Text('ارزش موجودی (فروش)', style: TextStyle(fontSize: 11)),
-                    ]),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => setState(() => showVals = !showVals),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text(showVals ? money(stockVal) : '••••', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.teal)),
+                        const SizedBox(height: 2),
+                        const Text('ارزش موجودی (خرید)', style: TextStyle(fontSize: 11)),
+                        const SizedBox(height: 8),
+                        Text(showVals ? money(sellVal) : '••••', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.indigo)),
+                        const SizedBox(height: 2),
+                        const Text('ارزش موجودی (فروش)', style: TextStyle(fontSize: 11)),
+                      ]),
+                    ),
                   ),
                 ),
               ),
