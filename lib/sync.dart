@@ -116,6 +116,50 @@ void syncHook() {
   e.note().catchError((Object x) {
     logErr(x);
   });
+  _autoSoon();
+}
+
+// ---------- automatic sync (phone side) ----------
+Timer? _autoTimer;
+Timer? _debounce;
+bool _netBusy = false;
+bool _autoFailed = false;
+
+/// The stored link looks like `host|code` (auto sync on) or `host|code|0` (auto sync off).
+bool _autoOn() {
+  final p = (syncEng?.s.lastIp ?? '').split('|');
+  return !(p.length > 2 && p[2] == '0');
+}
+
+String _mkIp(String host, String code, bool auto) => auto ? '$host|$code' : '$host|$code|0';
+
+void _autoSoon() {
+  if (!Platform.isAndroid || _netBusy || !_autoOn()) return;
+  _debounce?.cancel();
+  _debounce = Timer(const Duration(seconds: 20), syncAutoRun);
+}
+
+void syncAutoStart() {
+  if (!Platform.isAndroid) return;
+  _autoTimer?.cancel();
+  _autoTimer = Timer.periodic(const Duration(minutes: 2), (_) => syncAutoRun());
+  Timer(const Duration(seconds: 8), syncAutoRun);
+}
+
+Future<void> syncAutoRun() async {
+  if (_netBusy) return;
+  final e = syncEng;
+  if (e == null || !_autoOn()) return;
+  final p = e.s.lastIp.split('|');
+  if (p.length < 2 || p[0].trim().isEmpty || p[1].trim().isEmpty) return;
+  try {
+    await syncOverNet(p[0], p[1]);
+    if (_autoFailed) _log('اتصال به رایانه دوباره برقرار شد');
+    _autoFailed = false;
+  } catch (_) {
+    if (!_autoFailed) _log('همگام‌سازی خودکار: رایانه در دسترس نیست');
+    _autoFailed = true;
+  }
 }
 
 // ---------- photos ----------
@@ -174,6 +218,16 @@ Future<void> syncServerStart() async {
 }
 
 Future<String> syncOverNet(String hostPort, String code) async {
+  if (_netBusy) throw Exception('همگام‌سازی در حال انجام است؛ چند لحظه صبر کنید');
+  _netBusy = true;
+  try {
+    return await _syncOverNet(hostPort, code);
+  } finally {
+    _netBusy = false;
+  }
+}
+
+Future<String> _syncOverNet(String hostPort, String code) async {
   final e = syncEng!;
   final pkg = await e.package();
   final r = await SyncClient.run(
@@ -186,7 +240,7 @@ Future<String> syncOverNet(String hostPort, String code) async {
     readPhoto: _readPhoto,
     writePhoto: _writePhoto,
   );
-  e.s.lastIp = '$hostPort|$code';
+  e.s.lastIp = _mkIp(hostPort, code, _autoOn());
   await _syncSave(e.s);
   return '${r.summary}\nعکس دریافتی: ${fa('${r.photosIn}')} | عکس ارسالی: ${fa('${r.photosOut}')}';
 }
@@ -343,9 +397,20 @@ class _SyncPageState extends State<SyncPage> {
       final o = <String>[];
       for (final i in l) {
         for (final a in i.addresses) {
-          if (!a.isLoopback) o.add(a.address);
+          if (!a.isLoopback && !a.address.startsWith('169.254.')) o.add(a.address);
         }
       }
+      int rank(String a) {
+        if (a.startsWith('192.168.')) return 0;
+        if (a.startsWith('10.')) return 1;
+        final q = a.split('.');
+        if (a.startsWith('172.') && q.length > 1) {
+          final n = int.tryParse(q[1]) ?? 0;
+          if (n >= 16 && n <= 31) return 2;
+        }
+        return 3;
+      }
+      o.sort((x, y) => rank(x).compareTo(rank(y)));
       if (mounted) setState(() => ips = o);
     } catch (_) {}
   }
@@ -412,7 +477,7 @@ class _SyncPageState extends State<SyncPage> {
                     },
                     child: Text(running ? 'خاموش کردن' : 'روشن کردن'),
                   ),
-                  const Text('اگر ویندوز پرسید، اجازه‌ی دسترسی در «شبکه‌ی خصوصی» را بدهید.', style: TextStyle(fontSize: 12)),
+                  const Text('اگر ویندوز پرسید، اجازه‌ی دسترسی در «شبکه‌ی خصوصی» را بدهید. گوشی (نسخه‌ی شخصی) خودش هر چند دقیقه همگام می‌کند؛ این برنامه باید باز باشد.', style: TextStyle(fontSize: 12)),
                 ])
               else
                 card([
@@ -422,6 +487,18 @@ class _SyncPageState extends State<SyncPage> {
                   TextField(controller: hostC, textDirection: ltr, decoration: const InputDecoration(labelText: 'آدرس رایانه (مثل 192.168.1.20:8765)', border: OutlineInputBorder())),
                   const SizedBox(height: 8),
                   TextField(controller: codeC, textDirection: ltr, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'کد', border: OutlineInputBorder())),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('همگام‌سازی خودکار'),
+                    subtitle: const Text('هر ۲ دقیقه و ۲۰ ثانیه بعد از هر تغییر، وقتی برنامه‌ی ویندوز در دسترس است'),
+                    value: _autoOn(),
+                    onChanged: (v) async {
+                      e.s.lastIp = _mkIp(en(hostC.text), en(codeC.text).trim(), v);
+                      await _syncSave(e.s);
+                      if (mounted) setState(() {});
+                    },
+                  ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: busy ? null : () => run(() => syncOverNet(en(hostC.text), en(codeC.text).trim())),

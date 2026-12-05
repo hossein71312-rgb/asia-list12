@@ -8,7 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart' show InputImage, RecognizedText, TextRecognizer;
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -96,7 +96,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.7.0';
+const appVer = '1.8.0';
 int netQ(Map<String, dynamic> l) => (l['q'] as int) - ((l['rq'] ?? 0) as int);
 String fa(String s) => s.replaceAllMapped(RegExp(r'[0-9]'), (m) => _fd[int.parse(m[0]!)]);
 String en(String s) {
@@ -478,6 +478,8 @@ void main() async {
   runApp(const App());
   notifyInit();
   syncServerStart();
+  syncAutoStart();
+  autoBackup();
 }
 
 class App extends StatelessWidget {
@@ -496,7 +498,7 @@ class App extends StatelessWidget {
               final sc = st.textSize == 0 ? 0.9 : (st.textSize == 2 ? 1.15 : 1.0);
               return MediaQuery(
                 data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(sc)),
-                child: Directionality(textDirection: TextDirection.rtl, child: LockGate(child: Platform.isWindows ? Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000), child: w!)) : w!)),
+                child: Directionality(textDirection: TextDirection.rtl, child: LockGate(child: w!)),
               );
             },
             home: const Home(),
@@ -514,6 +516,8 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   String q = '';
+  final searchC = TextEditingController();
+  final searchF = FocusNode();
   final sel = <String>{};
 
   String sort = 'name';
@@ -658,7 +662,7 @@ class _HomeState extends State<Home> {
 
   Widget backupBanner() {
     final lb = st.lastBackup == null ? null : DateTime.tryParse(st.lastBackup!);
-    final old = lb == null || DateTime.now().difference(lb).inDays >= 7;
+    final old = lb == null || DateTime.now().difference(lb).inDays >= 3;
     if (!old || (items.isEmpty && invoices.isEmpty)) return const SizedBox.shrink();
     return Card(
       color: cWarn,
@@ -794,7 +798,7 @@ class _HomeState extends State<Home> {
   }
 
   Widget stat(String t, String v, Color c) => Expanded(
-        child: Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(children: [
+        child: Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(v, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c)),
           const SizedBox(height: 2),
           Text(t, style: const TextStyle(fontSize: 11)),
@@ -813,9 +817,32 @@ class _HomeState extends State<Home> {
       );
 
   @override
+  void dispose() {
+    searchC.dispose();
+    searchF.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final b = _homeBody(context);
+    if (!Platform.isWindows) return b;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => searchF.requestFocus(),
+        const SingleActivator(LogicalKeyboardKey.f2): () => go(const QuickSalePage()),
+        const SingleActivator(LogicalKeyboardKey.f3): () => go(const SalePage()),
+        const SingleActivator(LogicalKeyboardKey.f4): () => go(const StockInPage()),
+        const SingleActivator(LogicalKeyboardKey.f5): () => go(const InvoicesPage()),
+      },
+      child: b,
+    );
+  }
+
+  Widget _homeBody(BuildContext context) {
     final list = shown;
     final stockVal = items.fold<int>(0, (a, p) => a + p.buy * p.qty);
+    final sellVal = items.fold<int>(0, (a, p) => a + p.sell * p.qty);
     final lowCount = items.where((p) => p.low).length;
     final cats = items.map((p) => p.cat).where((c) => c.isNotEmpty).toSet().toList()..sort();
     const sorts = {'name': 'نام', 'pa': 'ارزان‌ترین', 'pd': 'گران‌ترین', 'qa': 'کم‌موجودترین', 'old': 'قدیمی‌ترین قیمت'};
@@ -823,11 +850,28 @@ class _HomeState extends State<Home> {
           backupBanner(),
           chequeBanner(),
           startCard(),
-          Row(children: [
-            stat('تعداد کالا', fa('${items.length}'), purple),
-            stat('ارزش موجودی (خرید)', money(stockVal), Colors.teal),
-            stat('کم‌موجود', fa('$lowCount'), lowCount > 0 ? Colors.red : Colors.green),
-          ]),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              stat('تعداد کالا', fa('${items.length}'), purple),
+              Expanded(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(money(stockVal), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.teal)),
+                      const SizedBox(height: 2),
+                      const Text('ارزش موجودی (خرید)', style: TextStyle(fontSize: 11)),
+                      const SizedBox(height: 8),
+                      Text(money(sellVal), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.indigo)),
+                      const SizedBox(height: 2),
+                      const Text('ارزش موجودی (فروش)', style: TextStyle(fontSize: 11)),
+                    ]),
+                  ),
+                ),
+              ),
+              stat('کم‌موجود', fa('$lowCount'), lowCount > 0 ? Colors.red : Colors.green),
+            ]),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(children: [
@@ -858,7 +902,21 @@ class _HomeState extends State<Home> {
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
           child: TextField(
-            decoration: InputDecoration(hintText: 'جست‌وجوی نام یا کد کالا', prefixIcon: const Icon(Icons.search), filled: true, fillColor: cFill, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+            controller: searchC,
+            focusNode: searchF,
+            autofocus: Platform.isWindows,
+            onSubmitted: (v) {
+              final t = en(v).trim();
+              if (t.isEmpty) return;
+              final m = items.where((p) => p.barcode == t || p.code == t).toList();
+              if (m.length == 1) {
+                searchC.clear();
+                setState(() => q = '');
+                showQuick(m.first);
+              }
+              searchF.requestFocus();
+            },
+            decoration: InputDecoration(hintText: Platform.isWindows ? 'جست‌وجوی نام یا کد (Ctrl+F) • بارکدخوان: اسکن کنید' : 'جست‌وجوی نام یا کد کالا', prefixIcon: const Icon(Icons.search), filled: true, fillColor: cFill, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
             onChanged: (v) => setState(() => q = v),
           ),
         ),
@@ -1980,6 +2038,7 @@ class _SettingsState extends State<SettingsPage> {
         const Divider(height: 32),
         const Text('پشتیبان‌گیری', style: TextStyle(fontWeight: FontWeight.bold)),
         Text(st.lastBackup == null ? 'هنوز پشتیبان نگرفته‌اید' : 'آخرین پشتیبان: ${shamsi(DateTime.parse(st.lastBackup!))}'),
+        if (autoBackupDir.isNotEmpty) Text('پشتیبان خودکار روزانه (۷ نسخه‌ی آخر): $autoBackupDir', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(child: FilledButton.tonalIcon(onPressed: backup, icon: const Icon(Icons.upload_file), label: const Text('گرفتن پشتیبان'))),
@@ -2065,20 +2124,6 @@ class _StockInState extends State<StockInPage> {
               const SizedBox(width: 8),
               Expanded(child: FilledButton.tonalIcon(onPressed: pick, icon: const Icon(Icons.search), label: const Text('انتخاب از لیست'))),
             ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  final r = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const WholesalePage()));
-                  if (r == true) setState(() => log.insert(0, 'ورود از فاکتور عمده‌فروش ثبت شد'));
-                },
-                icon: const Icon(Icons.document_scanner),
-                label: const Text('اسکن فاکتور عمده‌فروش'),
-              ),
-            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -2247,256 +2292,6 @@ class _StocktakeState extends State<StocktakePage> {
                       );
                     }),
                 ]),
-        ),
-      ]),
-    );
-  }
-}
-
-// ---------------- Wholesale invoice scan ----------------
-class WRow {
-  String code, name, note;
-  int qty, price;
-  bool ok, use;
-  WRow({this.code = '', this.name = '', this.note = '', this.qty = 0, this.price = 0, this.ok = true, this.use = true});
-  Product? get match => code.isEmpty ? null : items.where((p) => p.code == code || (p.barcode.isNotEmpty && p.barcode == code)).firstOrNull;
-}
-
-class _Tok {
-  final String t;
-  final double x, y, h;
-  _Tok(this.t, this.x, this.y, this.h);
-}
-
-List<WRow> parseWholesale(RecognizedText rt) {
-  final angles = <double>[];
-  for (final b in rt.blocks) {
-    for (final l in b.lines) {
-      final c = l.cornerPoints;
-      if (c.length == 4) {
-        final w = math.sqrt((c[1].x - c[0].x) * (c[1].x - c[0].x) + (c[1].y - c[0].y) * (c[1].y - c[0].y));
-        final h = math.sqrt((c[3].x - c[0].x) * (c[3].x - c[0].x) + (c[3].y - c[0].y) * (c[3].y - c[0].y));
-        if (h > 0 && w > 3 * h) angles.add(math.atan2(c[1].y - c[0].y, c[1].x - c[0].x));
-      }
-    }
-  }
-  angles.sort();
-  final a = angles.isEmpty ? 0.0 : angles[angles.length ~/ 2];
-  final toks = <_Tok>[];
-  for (final b in rt.blocks) {
-    for (final l in b.lines) {
-      for (final e in l.elements) {
-        var t = en(e.text).replaceAll(RegExp(r'[,،٬./\s]'), '');
-        if (!RegExp(r'[0-9]').hasMatch(t)) continue;
-        t = t.replaceAll(RegExp(r'[Oo]'), '0').replaceAll(RegExp(r'[lI|]'), '1');
-        if (!RegExp(r'^[0-9]+$').hasMatch(t)) continue;
-        final r = e.boundingBox;
-        final cx = r.center.dx, cy = r.center.dy;
-        toks.add(_Tok(t, cx * math.cos(a) + cy * math.sin(a), -cx * math.sin(a) + cy * math.cos(a), r.height));
-      }
-    }
-  }
-  if (toks.isEmpty) return [];
-  final hs = toks.map((t) => t.h).toList()..sort();
-  final thr = hs[hs.length ~/ 2] * 0.7;
-  toks.sort((p, q) => p.y.compareTo(q.y));
-  final groups = <List<_Tok>>[];
-  var avg = 0.0;
-  for (final t in toks) {
-    if (groups.isEmpty || (t.y - avg).abs() > thr) {
-      groups.add([t]);
-      avg = t.y;
-    } else {
-      groups.last.add(t);
-      avg = groups.last.fold<double>(0, (s, e) => s + e.y) / groups.last.length;
-    }
-  }
-  final rows = <WRow>[];
-  for (final g in groups) {
-    if (g.length < 5) continue;
-    g.sort((p, q) => q.x.compareTo(p.x));
-    final n = g.length;
-    final i = (g[0].t.length <= 3 && (int.tryParse(g[0].t) ?? 999) <= 300) ? 1 : 0;
-    var q = int.tryParse(g[n - 3].t) ?? 0, pr = int.tryParse(g[n - 2].t) ?? 0;
-    final tot = int.tryParse(g[n - 1].t) ?? 0;
-    var ok = q > 0 && pr > 0 && q * pr == tot;
-    var note = '';
-    if (!ok && tot > 0) {
-      if (pr > 0 && tot % pr == 0 && tot ~/ pr < 100000) {
-        q = tot ~/ pr;
-        note = 'تعداد از روی مبلغ اصلاح شد';
-      } else if (q > 0 && tot % q == 0) {
-        pr = tot ~/ q;
-        note = 'قیمت از روی مبلغ اصلاح شد';
-      } else {
-        note = 'تعداد × قیمت با مبلغ نمی‌خواند';
-      }
-    }
-    rows.add(WRow(code: g[i].t, qty: q, price: pr, ok: ok, note: note));
-  }
-  return rows;
-}
-
-class WholesalePage extends StatefulWidget {
-  const WholesalePage({super.key});
-  @override
-  State<WholesalePage> createState() => _WholesaleState();
-}
-
-class _WholesaleState extends State<WholesalePage> {
-  final rows = <WRow>[];
-  bool busy = false, rial = true, updBuy = true, updSell = true;
-  String? info;
-
-  Future<void> pickPhoto(ImageSource src) async {
-    if (Platform.isWindows) {
-      setState(() => info = 'خواندن عکس فاکتور فقط روی گوشی ممکن است');
-      return;
-    }
-    final x = await ImagePicker().pickImage(source: src, maxWidth: 2800, imageQuality: 92);
-    if (x == null) return;
-    setState(() {
-      busy = true;
-      info = null;
-    });
-    final rec = TextRecognizer();
-    try {
-      final res = await rec.processImage(InputImage.fromFilePath(x.path));
-      final r = parseWholesale(res);
-      if (!mounted) return;
-      setState(() {
-        rows.addAll(r);
-        info = r.isEmpty ? 'ردیفی خوانده نشد. عکس را صاف‌تر، نزدیک‌تر و با نور بهتر بگیرید، یا ردیف‌ها را دستی اضافه کنید.' : 'ردیف‌های خوانده‌شده را با کاغذ مقایسه کنید.';
-      });
-    } catch (e, s) {
-      logErr(e, s);
-      if (mounted) setState(() => info = 'خواندن عکس ناموفق بود: $e');
-    } finally {
-      await rec.close();
-    }
-    if (mounted) setState(() => busy = false);
-  }
-
-  Future<void> edit(WRow r, {bool isNew = false}) async {
-    final cC = TextEditingController(text: fa(r.code));
-    final nC = TextEditingController(text: r.name);
-    final qC = TextEditingController(text: r.qty == 0 ? '' : fa('${r.qty}'));
-    final pC = TextEditingController(text: r.price == 0 ? '' : fa('${r.price}'));
-    final act = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isNew ? 'ردیف جدید' : 'ویرایش ردیف'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: cC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'کد کالا')),
-            TextField(controller: nC, decoration: const InputDecoration(labelText: 'نام (فقط برای کالای جدید)')),
-            TextField(controller: qC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'تعداد')),
-            TextField(controller: pC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: rial ? 'قیمت واحد (ریال، مطابق فاکتور)' : 'قیمت واحد (تومان)')),
-          ]),
-        ),
-        actions: [
-          if (!isNew) TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: const Text('حذف', style: TextStyle(color: Colors.red))),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 'ok'), child: const Text('ذخیره')),
-        ],
-      ),
-    );
-    if (act == null) return;
-    setState(() {
-      if (act == 'del') {
-        rows.remove(r);
-        return;
-      }
-      r.code = en(cC.text).trim();
-      r.name = nC.text.trim();
-      r.qty = pInt(qC.text);
-      r.price = pInt(pC.text);
-      r.ok = true;
-      r.note = '';
-      if (isNew) rows.add(r);
-    });
-  }
-
-  int get sumQty => rows.where((r) => r.use).fold<int>(0, (a, r) => a + r.qty);
-  int get sumAmt => rows.where((r) => r.use).fold<int>(0, (a, r) => a + r.qty * r.price);
-
-  Future<void> apply() async {
-    final use = rows.where((r) => r.use && r.qty > 0 && r.code.isNotEmpty).toList();
-    if (use.isEmpty) {
-      snack(context, 'ردیفی برای ثبت نیست');
-      return;
-    }
-    for (final r in use) {
-      if (r.match == null && r.name.isEmpty) {
-        snack(context, 'برای کالای جدید با کد ${fa(r.code)} نام بنویسید (ردیف را لمس کنید)');
-        return;
-      }
-    }
-    var created = 0;
-    for (final r in use) {
-      final buy = rial ? r.price ~/ 10 : r.price;
-      final p = r.match;
-      if (p != null) {
-        p.qty += r.qty;
-        if (updBuy && buy > 0 && buy != p.buy) {
-          p.buy = buy;
-          if (updSell) p.sell = round100(buy * (1 + p.profit / 100));
-          p.record();
-        }
-      } else {
-        final np = Product(id: '${DateTime.now().millisecondsSinceEpoch}_$created', name: r.name, code: r.code, buy: buy, sell: buy > 0 ? round100(buy * 1.2) : 0, qty: r.qty);
-        np.record();
-        items.add(np);
-        created++;
-      }
-    }
-    await saveDb();
-    if (!mounted) return;
-    snack(context, '${fa('${use.length}')} ردیف ثبت شد${created > 0 ? ' (${fa('$created')} کالای جدید)' : ''}');
-    Navigator.pop(context, true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('اسکن فاکتور عمده‌فروش')),
-      body: Column(children: [
-        Expanded(
-          child: ListView(padding: const EdgeInsets.all(8), children: [
-            Text('از فاکتور کاغذی عکس صاف و واضح بگیرید (کل جدول داخل کادر، نور خوب). چند عکس پشت‌سرهم هم می‌شود. بعد از خواندن، همه‌چیز را بررسی کنید.', style: TextStyle(fontSize: 12, color: cSub)),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: FilledButton.icon(onPressed: busy ? null : () => pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera), label: const Text('دوربین'))),
-              const SizedBox(width: 8),
-              Expanded(child: FilledButton.tonalIcon(onPressed: busy ? null : () => pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library), label: const Text('گالری'))),
-            ]),
-            if (busy) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: LinearProgressIndicator()),
-            if (info != null) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(info!, style: TextStyle(color: purple))),
-            SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: rial, onChanged: (v) => setState(() => rial = v), title: const Text('مبالغ فاکتور ریال است (تقسیم بر ۱۰)')),
-            SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: updBuy, onChanged: (v) => setState(() => updBuy = v), title: const Text('قیمت خرید کالاها به‌روز شود')),
-            SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: updSell, onChanged: (v) => setState(() => updSell = v), title: const Text('قیمت فروش با درصد سود به‌روز شود')),
-            for (final r in rows)
-              Card(
-                color: r.ok && r.match != null ? null : cWarn,
-                child: ListTile(
-                  leading: Checkbox(value: r.use, onChanged: (v) => setState(() => r.use = v ?? true)),
-                  title: Text(r.match?.name ?? (r.name.isEmpty ? 'کالای جدید؛ نام را وارد کنید' : r.name)),
-                  subtitle: Text('کد ${fa(r.code)} • ${fa('${r.qty}')} عدد × ${money(rial ? r.price ~/ 10 : r.price)} تومان${r.note.isEmpty ? '' : '\n${r.note}'}'),
-                  trailing: Icon(r.match != null ? Icons.check_circle : Icons.fiber_new, color: r.match != null ? Colors.green : Colors.orange),
-                  onTap: () => edit(r),
-                ),
-              ),
-            TextButton.icon(onPressed: () => edit(WRow(), isNew: true), icon: const Icon(Icons.add), label: const Text('افزودن ردیف دستی')),
-          ]),
-        ),
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('جمع تعداد: ${fa('$sumQty')}   |   جمع مبلغ: ${money(sumAmt)} ${rial ? 'ریال' : 'تومان'}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: rows.isEmpty ? null : apply, child: const Text('تایید و افزودن به انبار'))),
-          ]),
         ),
       ]),
     );
@@ -3083,11 +2878,12 @@ class HelpPage extends StatelessWidget {
     ['گزارش', 'فروش، سود تقریبی، مانده‌ی نسیه و پرفروش‌ترین کالاها برای امروز، ۷ روز اخیر، این ماه و کل. از همین صفحه نمودار فروش ماهانه، سود هر کالا و کالاهای راکد را هم می‌بینید. سود فقط برای کالاهایی حساب می‌شود که قیمت خرید دارند.'],
     ['لیست قیمت برای مشتری', 'دکمه‌ی اشتراک بالای صفحه‌ی اصلی: ارسال به‌صورت متن، یا «لیست قیمت مرتب» با لوگو و تاریخ که به‌صورت PDF یا عکس ذخیره و ارسال می‌شود.'],
     ['مشتریان', 'از «مشتریان» نام و تلفن هر مشتری را نگه دارید. مشتری‌هایی که در فروش اسمشان را می‌نویسید خودکار اضافه می‌شوند. داخل هر مشتری، تاریخچه‌ی خرید و مانده‌ی بدهی دیده می‌شود و با «ثبت دریافتی» پول گرفته‌شده از قدیمی‌ترین بدهی کم می‌شود.'],
-    ['اسکن فاکتور عمده‌فروش', 'در «ورود کالا» دکمه‌ی «اسکن فاکتور عمده‌فروش» را بزنید و از فاکتور کاغذی عکس بگیرید (صاف، واضح و با نور خوب). برنامه کد، تعداد و قیمت هر ردیف را می‌خواند و شما قبل از ثبت همه را بررسی و اصلاح می‌کنید. جمع تعداد و مبلغ پایین صفحه را با جمع کاغذ مقایسه کنید.'],
     ['اکسل (ورود و خروج)', 'در صفحه‌ی «اکسل» می‌توانید کالاها و فاکتورها را به‌صورت فایل CSV (قابل باز شدن در اکسل) بگیرید. برای وارد کردن کالاها، اول «فایل نمونه» را بگیرید، در اکسل پر کنید، به‌صورت CSV ذخیره کنید (ترجیحاً CSV UTF-8) و با «ورود کالا از فایل» انتخابش کنید. کالاهایی که بارکد، کد یا نامشان تکراری باشد به‌روز می‌شوند.'],
     ['جست‌وجو، مرتب‌سازی و دسته‌بندی', 'زیر کادر جست‌وجو می‌توانید لیست را مرتب کنید (ارزان‌ترین، گران‌ترین، کم‌موجودترین، قدیمی‌ترین قیمت) و فقط کالاهای کم‌موجود، قیمت‌قدیمی یا یک دسته را ببینید. دسته‌ی هر کالا را هنگام ثبت یا ویرایش می‌نویسید.'],
     ['قفل برنامه', 'از تنظیمات می‌توانید رمز (حروف و عدد، با هر طول دلخواه، حداقل ۴ کاراکتر) بگذارید. برنامه بعد از ورود و همچنین وقتی بیش از یک دقیقه بیرون از آن بوده‌اید، رمز می‌خواهد. رمز را فراموش نکنید؛ بدون آن فقط با پاک کردن برنامه و بازگردانی پشتیبانِ بدون رمز وارد می‌شوید.'],
     ['پشتیبان‌گیری (مهم)', 'همه‌ی اطلاعات فقط روی همین گوشی ذخیره است و جای دیگری ارسال نمی‌شود؛ پس اگر گوشی گم یا خراب شود یا برنامه پاک شود، اطلاعات از بین می‌رود. مرتب از «تنظیمات ← گرفتن پشتیبان» یک فایل بگیرید و در تلگرام، Google Drive یا کامپیوتر نگه دارید. برای انتقال به گوشی جدید از «بازگردانی» استفاده کنید.'],
+    ['همگام‌سازی خودکار', 'در نسخه‌ی شخصی گوشی (با گزینه‌ی همگام‌سازی وای‌فای)، بعد از اولین همگام‌سازی دستی، گوشی خودش هر ۲ دقیقه و ۲۰ ثانیه بعد از هر تغییر با ویندوز همگام می‌شود؛ به شرط اینکه برنامه‌ی ویندوز باز باشد و هر دو روی یک وای‌فای باشند. از صفحه‌ی همگام‌سازی می‌توانید آن را خاموش کنید.'],
+    ['ویندوز: میان‌برها و بارکدخوان', 'در صفحه‌ی اصلی ویندوز: Ctrl+F جست‌وجو، F2 فروش سریع، F3 فروش جدید، F4 ورود کالا، F5 فاکتورها. کادر جست‌وجو همیشه آماده است؛ بارکد را با بارکدخوان اسکن کنید و اگر کالا پیدا شود، کارت آن باز می‌شود. ویندوز هر روز یک پشتیبان خودکار (۷ نسخه‌ی آخر) در پوشه‌ی Documents/Asia Backup می‌گذارد.'],
     ['برگشت جزئی کالا', 'داخل فاکتور، دکمه\u200cی برگشت کالا (بالای صفحه) را بزنید و تعداد برگشتیِ هر قلم را مشخص کنید. موجودی به\u200cروز می\u200cشود و مبلغ فاکتور کم می\u200cشود. اگر فاکتور بدهی داشته باشد اول از بدهی کم می\u200cشود و بقیه را باید به مشتری پس بدهید.'],
     ['انبارگردانی', 'در «ورود کالا» دکمه\u200cی «انبارگردانی» را بزنید؛ کالاها را اسکن کنید و تعداد واقعیِ روی قفسه را بنویسید. برنامه کسری و اضافه را نشان می\u200cدهد و با «اعمال شمارش» موجودی همان کالاها اصلاح می\u200cشود. کالاهایی که نشمرده\u200cاید تغییری نمی\u200cکنند.'],
     ['هشدار ضرر', 'اگر قیمت یا تخفیف فاکتور از قیمت خرید کمتر شود، ردیف قرمز می\u200cشود و قبل از ثبت فاکتور تأیید می\u200cخواهد.'],
@@ -3124,6 +2920,44 @@ class HelpPage extends StatelessWidget {
 
 
 // ---------------- v1.5: expenses, quick sale, suppliers, cheques ----------------
+String autoBackupDir = '';
+
+/// Windows: one silent data backup per day in Documents/Asia Backup (last 7 kept).
+Future<void> autoBackup() async {
+  if (!Platform.isWindows) return;
+  try {
+    if (items.isEmpty && invoices.isEmpty) return;
+    final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/Asia Backup');
+    await dir.create(recursive: true);
+    autoBackupDir = dir.path;
+    final j = Jalali.now();
+    final name = 'auto-${j.year}-${j.month.toString().padLeft(2, '0')}-${j.day.toString().padLeft(2, '0')}.zip';
+    final f = File('${dir.path}/$name');
+    if (await f.exists()) return;
+    final ar = Archive();
+    for (final n in dataFiles) {
+      final x = _f(n);
+      if (await x.exists()) {
+        final b = await x.readAsBytes();
+        ar.addFile(ArchiveFile(n, b.length, b));
+      }
+    }
+    final data = ZipEncoder().encode(ar);
+    if (data == null) return;
+    await f.writeAsBytes(data);
+    final all = dir.listSync().whereType<File>().where((x) {
+      final n = x.uri.pathSegments.last;
+      return n.startsWith('auto-') && n.endsWith('.zip');
+    }).toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    while (all.length > 7) {
+      await all.removeAt(0).delete();
+    }
+  } catch (e, s) {
+    logErr(e, s);
+  }
+}
+
 const dataFiles = ['sync.json', 'products.json', 'settings.json', 'invoices.json', 'customers.json', 'expenses.json', 'suppliers.json', 'cheques.json'];
 const expCats = ['اجاره', 'حقوق', 'قبض', 'حمل\u200cونقل', 'تعمیرات', 'سایر'];
 

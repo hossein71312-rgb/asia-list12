@@ -1,7 +1,7 @@
 name: asia_prices
 description: لیست قیمت آسیا
 publish_to: none
-version: 1.7.0+12
+version: 1.8.0+13
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
@@ -17,7 +17,6 @@ dependencies:
   archive: ^3.6.1
   crypto: ^3.0.3
   file_selector: ^1.0.3
-  google_mlkit_text_recognition: ^0.15.0
   image: ^4.2.0
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.0
