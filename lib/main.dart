@@ -19,6 +19,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'notify.dart';
 import 'sync.dart';
+import 'trash.dart';
 import 'v16.dart';
 
 const _fd = '۰۱۲۳۴۵۶۷۸۹', _ad = '٠١٢٣٤٥٦٧٨٩';
@@ -96,7 +97,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.8.1';
+const appVer = '1.8.2';
 int netQ(Map<String, dynamic> l) => (l['q'] as int) - ((l['rq'] ?? 0) as int);
 String fa(String s) => s.replaceAllMapped(RegExp(r'[0-9]'), (m) => _fd[int.parse(m[0]!)]);
 String en(String s) {
@@ -324,6 +325,7 @@ Future<void> loadDb() async {
       if (m.length == 1) v.cid = m.first.id;
     }
   }
+  await loadTrash();
   await syncInit();
 }
 Product? prod(String id) => items.where((e) => e.id == id).firstOrNull;
@@ -786,6 +788,7 @@ class _HomeState extends State<Home> {
           dHead('گزارش\u200cها'),
           dItem(Icons.bar_chart, 'گزارش فروش و سود', const ReportPage()),
           dItem(Icons.payments_outlined, 'هزینه\u200cها', const ExpensesPage()),
+          dItem(Icons.restore_from_trash_outlined, 'حذف\u200cشده\u200cها (بازیابی)', const TrashPage(), badge: trash.length),
           dItem(Icons.table_chart, 'اکسل', const ExcelPage()),
           dHead('ابزار'),
           dItem(Icons.menu_book_outlined, 'کاتالوگ', const CatalogPage()),
@@ -1162,12 +1165,14 @@ class _EditPageState extends State<EditPage> {
   Future<void> del() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(title: const Text('حذف کالا؟'), actions: [
+      builder: (_) => AlertDialog(title: const Text('حذف کالا؟'), content: const Text('کالا به «حذف‌شده‌ها» می‌رود و تا ۳۰ روز قابل بازیابی است.'), actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('خیر')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف')),
       ]),
     );
     if (ok == true) {
+      final pp = widget.product;
+      if (pp != null) await trashAdd('p', pp.toJson());
       items.remove(widget.product);
       await saveDb();
       if (mounted) Navigator.pop(context);
@@ -2881,6 +2886,7 @@ class HelpPage extends StatelessWidget {
     ['نسیه و بدهکاران', 'در فروش نسیه، نام مشتری لازم است و می‌توانید پیش‌پرداخت بگیرید. در صفحه‌ی «بدهکاران» با لمس هر مورد، پرداخت‌های بعدی را ثبت کنید.'],
     ['ابطال فاکتور', 'داخل فاکتور، دکمه‌ی فلش برگشت: کالاها به موجودی برمی‌گردند و فاکتور از گزارش و بدهی‌ها حذف می‌شود.'],
     ['ورود کالا', 'وقتی جنس جدید می‌خرید، از «ورود کالا» آن را اسکن کنید، تعداد و قیمت خرید جدید را بزنید تا موجودی زیاد و در صورت تمایل قیمت فروش به‌روز شود.'],
+    ['حذف\u200cشده\u200cها', 'اگر کالا، مشتری، هزینه، تأمین\u200cکننده یا چکی را اشتباه حذف کردید: ☰ ← حذف\u200cشده\u200cها ← دکمه\u200cی بازیابی. موارد حذف\u200cشده ۳۰ روز نگه داشته می\u200cشوند. بعد از بازیابی، با همگام\u200cسازی روی دستگاه دیگر هم برمی\u200cگردد.'],
     ['گزارش', 'فروش، سود تقریبی، مانده‌ی نسیه و پرفروش‌ترین کالاها برای امروز، ۷ روز اخیر، این ماه و کل. از همین صفحه نمودار فروش ماهانه، سود هر کالا و کالاهای راکد را هم می‌بینید. سود فقط برای کالاهایی حساب می‌شود که قیمت خرید دارند.'],
     ['لیست قیمت برای مشتری', 'دکمه‌ی اشتراک بالای صفحه‌ی اصلی: ارسال به‌صورت متن، یا «لیست قیمت مرتب» با لوگو و تاریخ که به‌صورت PDF یا عکس ذخیره و ارسال می‌شود.'],
     ['مشتریان', 'از «مشتریان» نام و تلفن هر مشتری را نگه دارید. مشتری‌هایی که در فروش اسمشان را می‌نویسید خودکار اضافه می‌شوند. داخل هر مشتری، تاریخچه‌ی خرید و مانده‌ی بدهی دیده می‌شود و با «ثبت دریافتی» پول گرفته‌شده از قدیمی‌ترین بدهی کم می‌شود.'],
@@ -2964,7 +2970,7 @@ Future<void> autoBackup() async {
   }
 }
 
-const dataFiles = ['sync.json', 'products.json', 'settings.json', 'invoices.json', 'customers.json', 'expenses.json', 'suppliers.json', 'cheques.json'];
+const dataFiles = ['sync.json', 'products.json', 'settings.json', 'invoices.json', 'customers.json', 'expenses.json', 'suppliers.json', 'cheques.json', 'trash.json'];
 const expCats = ['اجاره', 'حقوق', 'قبض', 'حمل\u200cونقل', 'تعمیرات', 'سایر'];
 
 class Expense {
@@ -3121,6 +3127,7 @@ class _ExpensesState extends State<ExpensesPage> {
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
                   onPressed: () async {
                     if (!await confirmDlg(context, 'این هزینه حذف شود؟')) return;
+                    await trashAdd('e', e.toJson());
                     expenses.remove(e);
                     await saveExp();
                     if (mounted) setState(() {});
@@ -3399,6 +3406,7 @@ class _SupplierState extends State<SupplierPage> {
           icon: const Icon(Icons.delete_outline),
           onPressed: () async {
             if (!await confirmDlg(context, 'این تأمین\u200cکننده با تمام سابقه\u200cاش حذف شود؟')) return;
+            await trashAdd('s', s.toJson());
             suppliers.remove(s);
             await saveSup();
             if (mounted) Navigator.pop(context);
@@ -3545,6 +3553,7 @@ class _ChequesState extends State<ChequesPage> {
                 ]),
                 onLongPress: () async {
                   if (!await confirmDlg(context, 'این چک حذف شود؟')) return;
+                  await trashAdd('q', c.toJson());
                   cheques.remove(c);
                   await saveChq();
                   if (mounted) setState(() {});
@@ -3584,6 +3593,7 @@ Future<bool> custDialog(BuildContext context, [Customer? c]) async {
       if (context.mounted) snack(context, 'این مشتری بدهی دارد؛ اول بدهی را تسویه کنید');
       return false;
     }
+    await trashAdd('c', c.toJson());
     customers.remove(c);
     await saveCust();
     return true;
