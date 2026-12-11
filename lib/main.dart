@@ -97,7 +97,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.8.2';
+const appVer = '1.8.3';
 int netQ(Map<String, dynamic> l) => (l['q'] as int) - ((l['rq'] ?? 0) as int);
 String fa(String s) => s.replaceAllMapped(RegExp(r'[0-9]'), (m) => _fd[int.parse(m[0]!)]);
 String en(String s) {
@@ -2970,7 +2970,7 @@ Future<void> autoBackup() async {
   }
 }
 
-const dataFiles = ['sync.json', 'products.json', 'settings.json', 'invoices.json', 'customers.json', 'expenses.json', 'suppliers.json', 'cheques.json', 'trash.json'];
+const dataFiles = ['sync.json', 'products.json', 'settings.json', 'invoices.json', 'customers.json', 'expenses.json', 'suppliers.json', 'cheques.json', 'trash.json', 'events.json'];
 const expCats = ['اجاره', 'حقوق', 'قبض', 'حمل\u200cونقل', 'تعمیرات', 'سایر'];
 
 class Expense {

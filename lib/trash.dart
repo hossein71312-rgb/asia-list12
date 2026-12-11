@@ -49,6 +49,23 @@ class TrashItem {
 
 List<TrashItem> trash = [];
 
+/// گزارش رویدادها: چه چیزی، کی حذف / بازیابی / پاک شد (حداکثر ۵۰۰ مورد آخر).
+class EventLog {
+  String act; // del حذف، restore بازیابی، purge حذف دائمی، auto پاک‌سازی خودکار
+  String kind, title;
+  DateTime at;
+  EventLog(this.act, this.kind, this.title, this.at);
+  Map<String, dynamic> toJson() => {'a': act, 'k': kind, 't': title, 'at': at.toIso8601String()};
+}
+
+List<EventLog> events = [];
+Future<void> saveEvents() => wData('events.json', jsonEncode(events.map((e) => e.toJson()).toList()));
+Future<void> _ev(String act, TrashItem t) async {
+  events.insert(0, EventLog(act, t.kind, t.title, DateTime.now()));
+  if (events.length > 500) events.removeRange(500, events.length);
+  await saveEvents();
+}
+
 Future<void> saveTrash() => wData('trash.json', jsonEncode(trash.map((e) => e.toJson()).toList()));
 
 bool _photoUsed(String photo) {
@@ -66,6 +83,21 @@ Future<void> _dropPhoto(String? photo) async {
 
 Future<void> loadTrash() async {
   trash = [];
+  events = [];
+  try {
+    final f = fData('events.json');
+    if (await f.exists()) {
+      final a = jsonDecode(await f.readAsString());
+      if (a is List) {
+        for (final e in a) {
+          try {
+            final m = Map<String, dynamic>.from(e);
+            events.add(EventLog('${m['a']}', '${m['k']}', '${m['t']}', DateTime.parse(m['at'])));
+          } catch (_) {}
+        }
+      }
+    }
+  } catch (_) {}
   try {
     final f = fData('trash.json');
     if (await f.exists()) {
@@ -85,6 +117,7 @@ Future<void> loadTrash() async {
     trash.removeWhere((t) => old.contains(t));
     for (final t in old) {
       if (t.k == 'p') await _dropPhoto(t.d['photo'] as String?);
+      await _ev('auto', t);
     }
     await saveTrash();
   }
@@ -92,8 +125,10 @@ Future<void> loadTrash() async {
 
 /// قبل از حذف واقعی صدا بزنید.
 Future<void> trashAdd(String k, Map<String, dynamic> d) async {
-  trash.insert(0, TrashItem(k, DateTime.now(), Map<String, dynamic>.from(jsonDecode(jsonEncode(d)))));
+  final t = TrashItem(k, DateTime.now(), Map<String, dynamic>.from(jsonDecode(jsonEncode(d))));
+  trash.insert(0, t);
   await saveTrash();
+  await _ev('del', t);
 }
 
 String _when(DateTime t) => '${shamsi(t)}  ${fa('${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}')}';
@@ -144,6 +179,7 @@ class _TrashState extends State<TrashPage> {
       }
       trash.remove(t);
       await saveTrash();
+      await _ev('restore', t);
       if (mounted) {
         snack(context, 'بازیابی شد: ${t.title}');
         setState(() {});
@@ -159,6 +195,7 @@ class _TrashState extends State<TrashPage> {
     trash.remove(t);
     if (t.k == 'p') await _dropPhoto(t.d['photo'] as String?);
     await saveTrash();
+    await _ev('purge', t);
     if (mounted) setState(() {});
   }
 
@@ -166,11 +203,15 @@ class _TrashState extends State<TrashPage> {
     if (trash.isEmpty) return;
     if (!await confirmDlg(context, 'همه‌ی موارد حذف‌شده برای همیشه پاک شوند؟', 'پاک شود')) return;
     final ps = trash.where((t) => t.k == 'p').map((t) => t.d['photo'] as String?).toList();
+    final all = List<TrashItem>.from(trash);
     trash.clear();
     for (final x in ps) {
       await _dropPhoto(x);
     }
     await saveTrash();
+    for (final t in all) {
+      await _ev('purge', t);
+    }
     if (mounted) setState(() {});
   }
 
@@ -180,6 +221,7 @@ class _TrashState extends State<TrashPage> {
     const tabs = {'': 'همه', 'p': 'کالا', 'c': 'مشتری', 'e': 'هزینه', 's': 'تأمین‌کننده', 'q': 'چک'};
     return Scaffold(
       appBar: AppBar(title: const Text('حذف‌شده‌ها'), actions: [
+        IconButton(tooltip: 'گزارش رویدادها', icon: const Icon(Icons.history), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsPage()))),
         IconButton(tooltip: 'خالی کردن', icon: const Icon(Icons.delete_forever_outlined), onPressed: emptyAll),
       ]),
       body: Column(children: [
@@ -229,5 +271,34 @@ class _TrashState extends State<TrashPage> {
       }
     }
     return CircleAvatar(child: Icon(t.icon));
+  }
+}
+
+class EventsPage extends StatelessWidget {
+  const EventsPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    const acts = {
+      'del': ['حذف شد', Icons.delete_outline, Colors.red],
+      'restore': ['بازیابی شد', Icons.restore, Colors.green],
+      'purge': ['برای همیشه پاک شد', Icons.delete_forever_outlined, Colors.grey],
+      'auto': ['پاک‌سازی خودکار (۳۰ روز)', Icons.auto_delete_outlined, Colors.grey],
+    };
+    return Scaffold(
+      appBar: AppBar(title: const Text('گزارش رویدادها')),
+      body: events.isEmpty
+          ? const Center(child: Text('هنوز رویدادی ثبت نشده'))
+          : ListView(padding: const EdgeInsets.all(8), children: [
+              for (final e in events)
+                Card(
+                  child: ListTile(
+                    leading: Icon((acts[e.act]?[1] ?? Icons.info_outline) as IconData, color: acts[e.act]?[2] as Color?),
+                    title: Text('${e.kind}: ${e.title}'),
+                    subtitle: Text('${acts[e.act]?[0] ?? e.act}\n${_when(e.at)}'),
+                    isThreeLine: true,
+                  ),
+                ),
+            ]),
+    );
   }
 }
