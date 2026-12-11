@@ -15,7 +15,7 @@ jobs:
       - name: Check project files
         run: |
           missing=0
-          for f in pubspec.yaml lib/main.dart lib/sync.dart lib/sync_core.dart lib/sync_net.dart lib/v16.dart lib/notify.dart fallback/main.dart fallback/notify_stub.dart fallback/pubspec_lite.yaml assets/logo.png assets/icon/icon.png assets/icon/foreground.png; do
+          for f in pubspec.yaml lib/main.dart lib/logic.dart lib/forecast.dart lib/v19.dart lib/voice.dart lib/voice_ui.dart lib/sync.dart lib/sync_core.dart lib/sync_net.dart lib/v16.dart lib/notify.dart fallback/main.dart fallback/notify_stub.dart fallback/pubspec_lite.yaml test/run_tests.dart assets/logo.png assets/icon/icon.png assets/icon/foreground.png; do
             if [ ! -f "$f" ]; then
               echo "::error::فایل لازم پیدا نشد: $f"
               missing=1
@@ -54,6 +54,8 @@ jobs:
           m = 'android/app/src/main/AndroidManifest.xml'
           s = open(m, encoding='utf-8').read()
           perm = ('<uses-permission android:name="android.permission.CAMERA"/>\n    '
+                  '<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    '
+                  '<queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n    '
                   '<uses-feature android:name="android.hardware.camera" android:required="false"/>\n    ')
           lan = os.environ.get('LAN_SYNC', '') == 'true'
           if lan:
@@ -187,6 +189,8 @@ jobs:
               break
           PYEOF
       - run: flutter pub get
+      - name: تست خودکار فاکتور، موجودی و همگام‌سازی (اگر رد شود ساخت متوقف می‌شود)
+        run: dart run test/run_tests.dart
       - run: dart run flutter_launcher_icons
       - name: Build APK (v1.7.0)
         id: build16
