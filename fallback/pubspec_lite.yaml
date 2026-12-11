@@ -19,6 +19,7 @@ dependencies:
   file_selector: ^1.0.3
   google_mlkit_text_recognition: ^0.15.0
   image: ^4.2.0
+  speech_to_text: ^7.0.0
 dev_dependencies:
   flutter_launcher_icons: ^0.14.1
 flutter:

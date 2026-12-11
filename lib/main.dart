@@ -23,6 +23,8 @@ import 'notify.dart';
 import 'sync.dart';
 import 'trash.dart';
 import 'v19.dart';
+import 'voice.dart';
+import 'voice_ui.dart';
 import 'v16.dart';
 
 class Pal {
@@ -99,7 +101,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.9.0';
+const appVer = '1.9.1';
 String shamsi(DateTime d) {
   final j = Jalali.fromDateTime(d);
   return fa('${j.year}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}');
@@ -530,6 +532,14 @@ class _HomeState extends State<Home> {
     }
   }
 
+  Future<void> voiceSearch() async {
+    final t = await listenOnce(context);
+    if (t == null || !mounted) return;
+    final n = parseVoice(t).name;
+    searchC.text = n;
+    setState(() => q = n);
+  }
+
   Widget backupBanner() {
     final lb = st.lastBackup == null ? null : DateTime.tryParse(st.lastBackup!);
     final old = lb == null || DateTime.now().difference(lb).inDays >= 3;
@@ -791,7 +801,7 @@ class _HomeState extends State<Home> {
               }
               searchF.requestFocus();
             },
-            decoration: InputDecoration(hintText: Platform.isWindows ? 'جست‌وجوی نام یا کد (Ctrl+F) • بارکدخوان: اسکن کنید' : 'جست‌وجوی نام یا کد کالا', prefixIcon: const Icon(Icons.search), filled: true, fillColor: cFill, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+            decoration: InputDecoration(hintText: Platform.isWindows ? 'جست‌وجوی نام یا کد (Ctrl+F) • بارکدخوان: اسکن کنید' : 'جست‌وجوی نام یا کد کالا', prefixIcon: const Icon(Icons.search), suffixIcon: Platform.isWindows ? null : IconButton(tooltip: 'جست‌وجو با صدا', icon: const Icon(Icons.mic), onPressed: voiceSearch), filled: true, fillColor: cFill, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
             onChanged: (v) => setState(() => q = v),
           ),
         ),
@@ -1276,6 +1286,15 @@ class _SaleState extends State<SalePage> {
     if (p != null) add(p);
   }
 
+  void addQty(Product p, int n) {
+    int total() => lines.fold<int>(0, (a, l) => a + (l['q'] as int));
+    for (var k = 0; k < n; k++) {
+      final before = total();
+      add(p);
+      if (total() == before) break;
+    }
+  }
+
   void editPrice(int i) {
     final c = TextEditingController(text: fa('${lines[i]['p']}'));
     showDialog(
@@ -1410,6 +1429,10 @@ class _SaleState extends State<SalePage> {
             Expanded(child: FilledButton.icon(onPressed: scan, icon: const Icon(Icons.qr_code_scanner), label: const Text('اسکن بارکد'))),
             const SizedBox(width: 8),
             Expanded(child: FilledButton.tonalIcon(onPressed: pickItem, icon: const Icon(Icons.search), label: const Text('انتخاب از لیست'))),
+            if (!Platform.isWindows) ...[
+              const SizedBox(width: 8),
+              IconButton.filledTonal(tooltip: 'افزودن با صدا', onPressed: () => voiceSale(context, addQty), icon: const Icon(Icons.mic)),
+            ],
           ]),
         ),
         Expanded(

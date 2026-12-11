@@ -5,6 +5,7 @@ import 'dart:io';
 import '../lib/forecast.dart';
 import '../lib/logic.dart';
 import '../lib/sync_core.dart';
+import '../lib/voice.dart';
 
 int _pass = 0;
 final List<String> _fail = [];
@@ -275,6 +276,26 @@ Future<void> main() async {
   items = [P('f1', 5)];
   invs[0].applyReturn({0: 20});
   check('پیش‌بینی: برگشتی از فروش کم می‌شود', soldInWindow(invs, now, 30)['f1'], 10);
+
+
+  // ---------- دستور صوتی ----------
+  String vp(String s) {
+    final v = parseVoice(s);
+    return '${v.qty}|${v.name}';
+  }
+
+  check('صدا: دو تا کابل شارژ', vp('دو تا کابل شارژ'), '2|کابل شارژ');
+  check('صدا: رقم فارسی', vp('۳ عدد باتری'), '3|باتری');
+  check('صدا: بیست و پنج', vp('بیست و پنج تا کابل'), '25|کابل');
+  check('صدا: بدون عدد → یکی', vp('کابل شارژ'), '1|کابل شارژ');
+  check('صدا: عدد آخر جمله', vp('کابل شارژ پنج تا'), '5|کابل شارژ');
+  check('صدا: صد تا', vp('صد تا سیم'), '100|سیم');
+  check('صدا: «ی» عربی', vp('دو تا كابل'), '2|کابل');
+  check('صدا: خالی', vp(''), '1|');
+  final vl = [P('v1', 5, name: 'کابل شارژ تایپ سی'), P('v2', 5, name: 'کابل شارژ'), P('v3', 5, name: 'باتری قلمی'), P('v4', 5, name: 'هدفون')];
+  check('تطبیق: نام دقیق اول', matchProducts('کابل شارژ', vl).map((p) => p.id).toList(), ['v2', 'v1']);
+  check('تطبیق: بخشی از نام', matchProducts('باتری', vl).map((p) => p.id).toList(), ['v3']);
+  check('تطبیق: پیدا نشد', matchProducts('ماوس', vl).length, 0);
 
   // ---------- نتیجه ----------
   stdout.writeln('تست‌های موفق: $_pass');
