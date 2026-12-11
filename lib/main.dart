@@ -22,6 +22,7 @@ export 'logic.dart';
 import 'notify.dart';
 import 'sync.dart';
 import 'trash.dart';
+import 'v19.dart';
 import 'v16.dart';
 
 class Pal {
@@ -98,7 +99,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.8.4';
+const appVer = '1.9.0';
 String shamsi(DateTime d) {
   final j = Jalali.fromDateTime(d);
   return fa('${j.year}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}');
@@ -535,7 +536,7 @@ class _HomeState extends State<Home> {
     if (!old || (items.isEmpty && invoices.isEmpty)) return const SizedBox.shrink();
     return Card(
       color: cWarn,
-      child: ListTile(dense: true, leading: const Icon(Icons.warning_amber, color: Colors.orange), title: Text(lb == null ? 'هنوز پشتیبان نگرفته‌اید' : 'آخرین پشتیبان ${shamsi(lb)} بود'), trailing: const Text('گرفتن'), onTap: () => go(const SettingsPage())),
+      child: ListTile(dense: true, leading: const Icon(Icons.warning_amber, color: Colors.orange), title: Text(lb == null ? 'هنوز پشتیبان نگرفته‌اید' : 'آخرین پشتیبان ${shamsi(lb)} بود'), trailing: const Text('گرفتن و ارسال'), onTap: () async { await backupNow(context); if (mounted) setState(() {}); }),
     );
   }
 
@@ -2234,6 +2235,7 @@ class _ReportState extends State<ReportPage> {
         Card(child: ListTile(leading: Icon(Icons.payments_outlined, color: purple), title: const Text('ثبت و مرور هزینه‌ها'), trailing: const Icon(Icons.chevron_left), onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesPage())); setState(() {}); })),
         Card(child: ListTile(leading: Icon(Icons.point_of_sale, color: purple), title: const Text('بستن صندوق روزانه'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CashClosePage())))),
         Card(child: ListTile(leading: Icon(Icons.list_alt, color: purple), title: const Text('لیست خرید (کم\u200cموجودها)'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShoppingListPage())))),
+        Card(child: ListTile(leading: Icon(Icons.query_stats, color: purple), title: const Text('پیش‌بینی موجودی (چه چیزی تمام می‌شود؟)'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForecastPage())))),
         Card(child: ListTile(leading: Icon(Icons.bar_chart, color: purple), title: const Text('فروش ماهانه (نمودار)'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthlyPage())))),
         Card(child: ListTile(leading: Icon(Icons.trending_up, color: purple), title: const Text('سود هر کالا'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfitPage())))),
         Card(child: ListTile(leading: Icon(Icons.inventory, color: purple), title: const Text('کالاهای راکد'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeadStockPage())))),
@@ -3619,6 +3621,7 @@ class _ExcelState extends State<ExcelPage> {
     final list = items.where((p) => p.qty > 0 && p.sell > 0 && p.name.trim().isNotEmpty).toList();
     final ar = Archive();
     final out = <Map<String, dynamic>>[];
+    final sent = await botSentIds();
     for (final p in list) {
       String? ph;
       final f = p.photoFile;
@@ -3627,7 +3630,7 @@ class _ExcelState extends State<ExcelPage> {
         ph = p.photo;
         ar.addFile(ArchiveFile('photos/$ph', b.length, b));
       }
-      out.add({'id': p.id, 'name': p.name, 'cat': p.cat, 'sell': p.sell, 'photo': ph});
+      out.add({'id': p.id, 'name': p.name, 'cat': p.cat, 'sell': p.sell, 'photo': ph, 'new': sent != null && !sent.contains(p.id)});
     }
     final js = utf8.encode(jsonEncode(out));
     ar.addFile(ArchiveFile('catalog.json', js.length, js));
@@ -3638,6 +3641,7 @@ class _ExcelState extends State<ExcelPage> {
     await File(path).writeAsBytes(data);
     if (mounted) snack(context, '${out.length} کالا، حجم ${(data.length / 1048576).toStringAsFixed(1)} مگابایت');
     await xShareFiles([XFile(path)], text: 'کاتالوگ ربات');
+    await botMarkSent(list.map((p) => p.id));
   }
 
   static const head = ['نام', 'کد', 'بارکد', 'دسته', 'قیمت خرید', 'درصد سود', 'قیمت فروش', 'موجودی'];
