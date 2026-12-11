@@ -183,7 +183,6 @@ bool syncNote(SyncState s, SyncData d, String now, {bool stamp = true}) {
     if (!present.contains(k)) {
       s.fp.remove(k);
       s.tomb[k] = now;
-      if (k.startsWith('p:')) s.seen.remove(k.substring(2));
       changed = true;
     }
   }
@@ -355,7 +354,7 @@ Map<String, dynamic> _stripQty(Map<String, dynamic> p) => Map<String, dynamic>.f
 /// After a merge has been applied, make the bookkeeping match the merged data
 /// so that merging is not mistaken for a local edit.
 void syncRebase(SyncState s, SyncData d) {
-  s.seen.clear();
+  // «seen» را پاک نمی‌کنیم: اگر کالایی حذف و بعد بازیابی شود، موجودی‌اش دوباره جمع نشود
   for (final p in d.products) {
     s.seen['${p['id']}'] = _int(p['qty']);
   }
