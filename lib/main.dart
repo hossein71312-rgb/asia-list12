@@ -35,7 +35,7 @@ class Pal {
 }
 
 const pals = [
-  Pal('بنفش', Color(0xFF7B2FA0)),
+  Pal('سبزآبی', Color(0xFF0D9488)),
   Pal('آبی', Color(0xFF1565C0)),
   Pal('سبز', Color(0xFF2E7D32)),
   Pal('فیروزه\u200cای', Color(0xFF00796B)),
@@ -45,16 +45,23 @@ const pals = [
   Pal('سرمه\u200cای', Color(0xFF283593)),
   Pal('قهوه\u200cای', Color(0xFF5D4037)),
   Pal('خاکستری', Color(0xFF455A64)),
+  Pal('بنفش', Color(0xFF7B2FA0)),
 ];
 const themeLooks = ['ملایم', 'پررنگ', 'گویا', 'خنثی'];
 Color brand = pals[0].color;
 Color purple = pals[0].color;
 Color barColor = pals[0].color;
 bool darkUi = false;
-Color get cFill => darkUi ? const Color(0xFF26262B) : Colors.white;
-Color get cText => darkUi ? Colors.white : Colors.black87;
-Color get cSub => darkUi ? Colors.white70 : Colors.black54;
-Color get cTint => darkUi ? const Color(0xFF34293D) : const Color(0xFFF3E8F8);
+Color get cFill => darkUi ? const Color(0xFF1E293B) : Colors.white;
+// پالت طراحی جدید (هم‌سبک slate/teal/amber)
+const cSlate50 = Color(0xFFF8FAFC), cSlate100 = Color(0xFFF1F5F9), cSlate200 = Color(0xFFE2E8F0), cSlate400 = Color(0xFF94A3B8), cSlate500 = Color(0xFF64748B), cSlate800 = Color(0xFF1E293B), cSlate900 = Color(0xFF0F172A);
+const cAmber = Color(0xFFFBBF24);
+Color get cLine => darkUi ? const Color(0xFF334155) : cSlate100;
+Color get cBrandSoft => darkUi ? Color.alphaBlend(brand.withAlpha(60), cSlate800) : Color.alphaBlend(brand.withAlpha(26), Colors.white);
+Color get cBrandDeep => Color.lerp(brand, Colors.black, 0.18) ?? brand;
+Color get cText => darkUi ? Colors.white : cSlate800;
+Color get cSub => darkUi ? Colors.white70 : cSlate500;
+Color get cTint => cBrandSoft;
 Color get cWarn => darkUi ? const Color(0xFF4A3A1A) : const Color(0xFFFFF3E0);
 final themeTick = ValueNotifier<int>(0);
 
@@ -66,7 +73,7 @@ void applyTheme() {
   darkUi = st.themeMode == 1 || (st.themeMode == 2 && sys);
   if (darkUi) {
     purple = Color.lerp(brand, Colors.white, 0.5) ?? brand;
-    barColor = Color.alphaBlend(brand.withAlpha(120), const Color(0xFF17171B));
+    barColor = Color.alphaBlend(brand.withAlpha(120), cSlate900);
   } else {
     purple = brand;
     barColor = brand;
@@ -77,14 +84,65 @@ ThemeData buildTheme() {
   const variants = [DynamicSchemeVariant.tonalSpot, DynamicSchemeVariant.vibrant, DynamicSchemeVariant.expressive, DynamicSchemeVariant.neutral];
   var look = st.themeLook;
   if (look < 0 || look >= variants.length) look = 0;
-  final bg = darkUi ? const Color(0xFF121216) : Color.alphaBlend(brand.withAlpha(look == 1 ? 8 : 18), Colors.white);
+  final bg = darkUi ? cSlate900 : cSlate50;
+  final surf = darkUi ? cSlate800 : Colors.white;
+  final line = darkUi ? const Color(0xFF334155) : cSlate200;
+  final prim = darkUi ? purple : brand;
   final dens = st.themeDensity == 0 ? VisualDensity.compact : (st.themeDensity == 2 ? VisualDensity.comfortable : VisualDensity.standard);
+  final scheme = ColorScheme.fromSeed(seedColor: brand, brightness: darkUi ? Brightness.dark : Brightness.light, dynamicSchemeVariant: variants[look])
+      .copyWith(primary: prim, onPrimary: Colors.white, surface: surf, secondaryContainer: cBrandSoft, onSecondaryContainer: darkUi ? Colors.white : cBrandDeep);
+  final r12 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  const btnText = TextStyle(fontWeight: FontWeight.w800, fontSize: 14);
+  OutlineInputBorder ob(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
   return ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: brand, brightness: darkUi ? Brightness.dark : Brightness.light, dynamicSchemeVariant: variants[look]),
+    colorScheme: scheme,
     useMaterial3: true,
     visualDensity: dens,
     scaffoldBackgroundColor: bg,
-    appBarTheme: AppBarTheme(backgroundColor: barColor, foregroundColor: Colors.white),
+    appBarTheme: AppBarTheme(
+      backgroundColor: barColor,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
+    ),
+    cardTheme: CardThemeData(
+      color: surf,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: cLine)),
+      clipBehavior: Clip.antiAlias,
+    ),
+    listTileTheme: ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), selectedTileColor: cBrandSoft),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: darkUi ? const Color(0xFF162032) : cSlate50,
+      labelStyle: TextStyle(color: cSub, fontWeight: FontWeight.w600),
+      hintStyle: TextStyle(color: darkUi ? Colors.white38 : cSlate400),
+      border: ob(line),
+      enabledBorder: ob(line),
+      focusedBorder: ob(prim, 1.5),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: r12, textStyle: btnText, elevation: 0)),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: r12, textStyle: btnText, elevation: 0)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: r12, textStyle: btnText, side: BorderSide(color: line))),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: r12, textStyle: btnText)),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: cAmber, foregroundColor: cSlate900, shape: CircleBorder(), elevation: 6),
+    chipTheme: ChipThemeData(
+      shape: StadiumBorder(side: BorderSide(color: line)),
+      side: BorderSide(color: line),
+      backgroundColor: surf,
+      selectedColor: cBrandSoft,
+      labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cText),
+    ),
+    dialogTheme: DialogThemeData(backgroundColor: surf, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)), titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: cText)),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: surf, surfaceTintColor: Colors.transparent, showDragHandle: true, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: cSlate800, shape: r12),
+    drawerTheme: DrawerThemeData(backgroundColor: surf, surfaceTintColor: Colors.transparent),
+    popupMenuTheme: PopupMenuThemeData(color: surf, surfaceTintColor: Colors.transparent, shape: r12),
+    navigationBarTheme: NavigationBarThemeData(backgroundColor: surf, surfaceTintColor: Colors.transparent, indicatorColor: cBrandSoft, elevation: 0),
+    dividerTheme: DividerThemeData(color: cLine, space: 1),
   );
 }
 
@@ -681,20 +739,31 @@ class _HomeState extends State<Home> {
   }
 
   Widget stat(String t, String v, Color c) => Expanded(
-        child: Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(v, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: c)),
+        child: Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(v, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: c)),
           const SizedBox(height: 2),
-          Text(t, style: const TextStyle(fontSize: 11)),
+          Text(t, style: TextStyle(fontSize: 11, color: cSub, fontWeight: FontWeight.w600)),
         ]))),
       );
 
   Widget nav(IconData i, String t, VoidCallback f) => Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: FilledButton.tonal(
-            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 6)),
-            onPressed: f,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i), const SizedBox(height: 2), Text(t, style: const TextStyle(fontSize: 12))]),
+          child: Material(
+            color: cFill,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: cLine)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: f,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 48, height: 30, decoration: BoxDecoration(color: cBrandSoft, borderRadius: BorderRadius.circular(99)), child: Icon(i, size: 20, color: darkUi ? purple : brand)),
+                  const SizedBox(height: 4),
+                  Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: cText)),
+                ]),
+              ),
+            ),
           ),
         ),
       );
@@ -744,13 +813,13 @@ class _HomeState extends State<Home> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text(showVals ? money(stockVal) : '••••', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.teal)),
+                        Text(showVals ? money(stockVal) : '••••', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: darkUi ? purple : brand)),
                         const SizedBox(height: 2),
-                        const Text('ارزش موجودی (خرید)', style: TextStyle(fontSize: 11)),
+                        Text('ارزش موجودی (خرید)', style: TextStyle(fontSize: 11, color: cSub, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 8),
-                        Text(showVals ? money(sellVal) : '••••', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.indigo)),
+                        Text(showVals ? money(sellVal) : '••••', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFFD97706))),
                         const SizedBox(height: 2),
-                        const Text('ارزش موجودی (فروش)', style: TextStyle(fontSize: 11)),
+                        Text('ارزش موجودی (فروش)', style: TextStyle(fontSize: 11, color: cSub, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   ),
@@ -760,7 +829,7 @@ class _HomeState extends State<Home> {
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             child: Column(children: [
               Row(children: [
                 nav(Icons.flash_on, 'فروش سریع', () => go(const QuickSalePage())),
@@ -770,12 +839,24 @@ class _HomeState extends State<Home> {
               ]),
             ]),
           ),
-          if (list.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text('کالایی پیدا نشد. با دکمه‌ی پایین کالا اضافه کنید.')),
+          if (list.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24), child: Column(children: [const Icon(Icons.inventory_2_outlined, size: 52, color: cSlate400), const SizedBox(height: 10), const Text('کالایی پیدا نشد. با دکمه‌ی پایین کالا اضافه کنید.', textAlign: TextAlign.center, style: TextStyle(color: cSlate400))])),
         ]);
     return Scaffold(
       drawer: buildDrawer(),
       appBar: AppBar(
-        title: Text(sel.isEmpty ? st.shop : '${fa('${sel.length}')} انتخاب'),
+        toolbarHeight: 62,
+        flexibleSpace: Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [barColor, Color.lerp(barColor, Colors.black, 0.15) ?? barColor]))),
+        titleSpacing: 4,
+        title: sel.isNotEmpty
+            ? Text('${fa('${sel.length}')} انتخاب')
+            : Row(children: [
+                Container(width: 36, height: 36, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)), child: Text(st.shop.trim().isEmpty ? 'آ' : st.shop.trim().substring(0, 1), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white))),
+                const SizedBox(width: 8),
+                Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(st.shop, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
+                  Text('قیمت و انبار', style: TextStyle(fontSize: 11, color: Colors.white.withAlpha(204), fontWeight: FontWeight.w500)),
+                ])),
+              ]),
         leading: sel.isEmpty
             ? Builder(builder: (c) => IconButton(tooltip: 'منو', icon: Badge(isLabelVisible: chqAlerts().isNotEmpty, child: const Icon(Icons.menu)), onPressed: () => Scaffold.of(c).openDrawer()))
             : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(sel.clear)),
@@ -787,7 +868,7 @@ class _HomeState extends State<Home> {
       ),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
           child: TextField(
             controller: searchC,
             focusNode: searchF,
@@ -808,8 +889,8 @@ class _HomeState extends State<Home> {
           ),
         ),
         SizedBox(
-          height: 42,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+          height: 44,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => sort = v),
               itemBuilder: (_) => [for (final e in sorts.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
@@ -831,34 +912,65 @@ class _HomeState extends State<Home> {
               final p = list[i - 1];
               final days = DateTime.now().difference(p.updated).inDays;
               final f = p.photoFile;
+              final isSel = sel.contains(p.id);
+              final nm = p.name.trim();
               return Card(
-                child: ListTile(
-                  selected: sel.contains(p.id),
-                  leading: SizedBox(width: 52, height: 52, child: (f != null && f.existsSync()) ? ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.file(f, fit: BoxFit.cover, cacheWidth: 160)) : const Icon(Icons.inventory_2_outlined, size: 36)),
-                  title: Text(p.name),
-                  subtitle: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-                    Icon(Icons.circle, size: 10, color: ageColor(p)),
-                    Text(days == 0 ? 'امروز' : '${fa('$days')} روز پیش'),
-                    Text('موجودی: ${fa('${p.qty}')}', style: TextStyle(color: p.low ? Colors.red : null, fontWeight: p.low ? FontWeight.bold : null)),
-                    if (p.cat.isNotEmpty) Text('• ${p.cat}', style: TextStyle(color: cSub)),
-                  ]),
-                  trailing: Text(money(p.sell), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                color: isSel ? cBrandSoft : null,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: isSel ? (darkUi ? purple : brand) : cLine, width: isSel ? 1.5 : 1)),
+                child: InkWell(
                   onTap: () => sel.isNotEmpty ? setState(() => sel.contains(p.id) ? sel.remove(p.id) : sel.add(p.id)) : showQuick(p),
                   onLongPress: () => setState(() => sel.contains(p.id) ? sel.remove(p.id) : sel.add(p.id)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(children: [
+                      SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: (f != null && f.existsSync())
+                            ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(f, fit: BoxFit.cover, cacheWidth: 160))
+                            : Container(alignment: Alignment.center, decoration: BoxDecoration(color: cBrandSoft, borderRadius: BorderRadius.circular(12)), child: Text(nm.isEmpty ? '؟' : nm.substring(0, 1), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: darkUi ? purple : brand))),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: cText)),
+                          const SizedBox(height: 4),
+                          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 4, children: [
+                            Icon(Icons.circle, size: 8, color: ageColor(p)),
+                            Text(days == 0 ? 'امروز' : '${fa('$days')} روز پیش', style: TextStyle(fontSize: 12, color: cSub)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(color: p.low ? (darkUi ? const Color(0xFF4C1D24) : const Color(0xFFFFE4E6)) : (darkUi ? const Color(0xFF334155) : cSlate100), borderRadius: BorderRadius.circular(6)),
+                              child: Text('موجودی: ${fa('${p.qty}')}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.low ? const Color(0xFFE11D48) : cSub)),
+                            ),
+                            if (p.cat.isNotEmpty) Text(p.cat, style: TextStyle(fontSize: 12, color: cSub)),
+                          ]),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(money(p.sell), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: darkUi ? purple : cBrandDeep)),
+                        const Text('تومان', style: TextStyle(fontSize: 11, color: cSlate400)),
+                      ]),
+                    ]),
+                  ),
                 ),
               );
             },
           ),
         ),
       ]),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          child: Row(children: [
-            Expanded(flex: 3, child: FilledButton.icon(style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: scan, icon: const Icon(Icons.qr_code_scanner), label: const Text('اسکن بارکد', style: TextStyle(fontSize: 16)))),
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: FilledButton.tonalIcon(style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => go(const EditPage()), icon: const Icon(Icons.add), label: const Text('کالای جدید'))),
-          ]),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(color: cFill, border: Border(top: BorderSide(color: darkUi ? const Color(0xFF334155) : cSlate200))),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: Row(children: [
+              Expanded(flex: 3, child: FilledButton.icon(style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: scan, icon: const Icon(Icons.qr_code_scanner), label: const Text('اسکن بارکد', style: TextStyle(fontSize: 15)))),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: cAmber, foregroundColor: cSlate900, padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => go(const EditPage()), icon: const Icon(Icons.add), label: const Text('کالای جدید'))),
+            ]),
+          ),
         ),
       ),
     );
@@ -1509,7 +1621,7 @@ class InvoiceView extends StatelessWidget {
   Widget row(List<String> c, {bool head = false}) {
     const fl = [1, 5, 2, 3, 3];
     return Container(
-      color: head ? const Color(0xFFEBDDF3) : null,
+      color: head ? Color.alphaBlend(brand.withAlpha(34), Colors.white) : null,
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       decoration: head ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFDDDDDD)))),
       child: Row(children: [for (var i = 0; i < 5; i++) Expanded(flex: fl[i], child: Text(c[i], textAlign: i == 1 ? TextAlign.start : TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: head ? FontWeight.bold : FontWeight.normal)))]),
@@ -2551,7 +2663,7 @@ class _PLState extends State<PriceListPage> {
             ],
             for (var k = 0; k < chunks[i].length; k++)
               Container(
-                color: k.isEven ? const Color(0xFFF6F2F9) : Colors.white,
+                color: k.isEven ? Color.alphaBlend(brand.withAlpha(14), Colors.white) : Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
                 child: Row(children: [
                   Expanded(child: Text(chunks[i][k].name, style: const TextStyle(fontSize: 13, color: Colors.black87))),

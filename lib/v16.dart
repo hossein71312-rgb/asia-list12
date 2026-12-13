@@ -316,7 +316,7 @@ class _CatalogState extends State<CatalogPage> {
           Expanded(
             child: (f != null && f.existsSync())
                 ? Image.file(f, fit: BoxFit.cover, cacheWidth: 400)
-                : Container(color: const Color(0xFFF3E8F8), child: Icon(Icons.inventory_2_outlined, size: 40, color: brand)),
+                : Container(color: cBrandSoft, child: Icon(Icons.inventory_2_outlined, size: 40, color: brand)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
