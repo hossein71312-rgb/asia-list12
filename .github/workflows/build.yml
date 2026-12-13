@@ -15,7 +15,7 @@ jobs:
       - name: Check project files
         run: |
           missing=0
-          for f in pubspec.yaml lib/main.dart lib/logic.dart lib/forecast.dart lib/v19.dart lib/voice.dart lib/voice_ui.dart lib/sync.dart lib/sync_core.dart lib/sync_net.dart lib/v16.dart lib/notify.dart fallback/main.dart fallback/notify_stub.dart fallback/pubspec_lite.yaml test/run_tests.dart assets/logo.png assets/icon/icon.png assets/icon/foreground.png; do
+          for f in pubspec.yaml lib/main.dart lib/logic.dart lib/forecast.dart lib/v19.dart lib/voice.dart lib/voice_ui.dart lib/assistant.dart lib/sync.dart lib/sync_core.dart lib/sync_net.dart lib/v16.dart lib/notify.dart fallback/main.dart fallback/notify_stub.dart fallback/pubspec_lite.yaml test/run_tests.dart assets/logo.png assets/icon/icon.png assets/icon/foreground.png; do
             if [ ! -f "$f" ]; then
               echo "::error::فایل لازم پیدا نشد: $f"
               missing=1
@@ -58,11 +58,7 @@ jobs:
                   '<queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n    '
                   '<uses-feature android:name="android.hardware.camera" android:required="false"/>\n    ')
           lan = os.environ.get('LAN_SYNC', '') == 'true'
-          if lan:
-              perm += '<uses-permission android:name="android.permission.INTERNET"/>\n    '
-          else:
-              perm += ('<uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>\n    '
-                       '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>\n    ')
+          perm += '<uses-permission android:name="android.permission.INTERNET"/>\n    '
           if 'xmlns:tools' not in s:
               s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
           s = s[:s.index('<application')] + perm + s[s.index('<application'):]
