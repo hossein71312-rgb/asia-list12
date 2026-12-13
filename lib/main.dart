@@ -25,6 +25,7 @@ import 'trash.dart';
 import 'v19.dart';
 import 'voice.dart';
 import 'voice_ui.dart';
+import 'assistant.dart';
 import 'v16.dart';
 
 class Pal {
@@ -667,6 +668,7 @@ class _HomeState extends State<Home> {
           dItem(Icons.restore_from_trash_outlined, 'حذف\u200cشده\u200cها (بازیابی)', const TrashPage(), badge: trash.length),
           dItem(Icons.table_chart, 'اکسل', const ExcelPage()),
           dHead('ابزار'),
+          dItem(Icons.smart_toy_outlined, 'دستیار', const AssistantPage()),
           dItem(Icons.menu_book_outlined, 'کاتالوگ', const CatalogPage()),
           dItem(Icons.notifications_active_outlined, 'اعلان\u200cها', const NotifyPage()),
           dItem(Icons.sync, 'همگام‌سازی', const SyncPage()),
