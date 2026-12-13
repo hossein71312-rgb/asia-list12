@@ -10,11 +10,12 @@ import 'trash.dart';
 import 'voice_ui.dart';
 
 const _keys = {
+  'ghKey': 'GitHub: توکن (PAT)', 'ghModel': 'GitHub: مدل',
   'cfId': 'Cloudflare: Account ID', 'cfKey': 'Cloudflare: API Token', 'cfModel': 'Cloudflare: مدل',
   'gmKey': 'Gemini: API Key', 'gmModel': 'Gemini: مدل',
   'grKey': 'Groq: API Key', 'grModel': 'Groq: مدل',
 };
-const _defaults = {'cfModel': '@cf/openai/gpt-oss-20b', 'gmModel': 'gemini-flash-latest', 'grModel': 'openai/gpt-oss-20b'};
+const _defaults = {'ghModel': 'openai/gpt-4.1-mini', 'cfModel': '@cf/openai/gpt-oss-20b', 'gmModel': 'gemini-flash-latest', 'grModel': 'openai/gpt-oss-20b'};
 
 // این فایل عمداً در پشتیبان و همگام‌سازی نیست.
 Future<Map<String, String>> _cfg() async {
@@ -67,6 +68,7 @@ Future<String> _post(String url, String key, String model, List<Map<String, Stri
 Future<String> _ask(List<Map<String, String>> msgs) async {
   final c = await _cfg();
   final list = <List<Object?>>[
+    ['GitHub', 'https://models.github.ai/inference/chat/completions', c['ghKey'], c['ghModel'], false],
     ['Cloudflare', 'https://api.cloudflare.com/client/v4/accounts/${c['cfId']}/ai/v1/chat/completions', c['cfKey'], c['cfModel'], false],
     ['Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', c['gmKey'], c['gmModel'], true],
     ['Groq', 'https://api.groq.com/openai/v1/chat/completions', c['grKey'], c['grModel'], true],
