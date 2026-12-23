@@ -7,6 +7,10 @@ on:
         description: 'نسخه‌ی شخصی با همگام‌سازی وای‌فای (مجوز اینترنت دارد؛ برای بازار/مایکت نفرستید)'
         type: boolean
         default: false
+      debug_key:
+        description: 'اجازه‌ی ساخت آزمایشی با کلید دیباگ (برای انتشار نه)'
+        type: boolean
+        default: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,7 +19,7 @@ jobs:
       - name: Check project files
         run: |
           missing=0
-          for f in pubspec.yaml lib/main.dart lib/logic.dart lib/forecast.dart lib/v19.dart lib/voice.dart lib/voice_ui.dart lib/assistant.dart lib/sync.dart lib/sync_core.dart lib/sync_net.dart lib/v16.dart lib/notify.dart fallback/main.dart fallback/notify_stub.dart fallback/pubspec_lite.yaml test/run_tests.dart assets/logo.png assets/icon/icon.png assets/icon/foreground.png; do
+          for f in pubspec.yaml lib/main.dart lib/logic.dart lib/forecast.dart lib/v19.dart lib/voice.dart lib/voice_ui.dart lib/assistant.dart lib/sync.dart lib/sync_core.dart lib/sync_net.dart lib/v16.dart lib/notify.dart lib/journal.dart lib/secure.dart lib/pages/home.dart lib/pages/products.dart lib/pages/sales.dart lib/pages/settings.dart lib/pages/stock_report.dart lib/pages/print.dart lib/pages/money.dart lib/pages/customers.dart lib/pages/excel_analysis.dart lib/pages/lock.dart test/run_tests.dart assets/logo.png assets/icon/icon.png assets/icon/foreground.png; do
             if [ ! -f "$f" ]; then
               echo "::error::فایل لازم پیدا نشد: $f"
               missing=1
@@ -45,6 +49,13 @@ jobs:
             echo "$KS_B64" | base64 -d > android/app/asia-release.jks
             printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=asia\nstoreFile=asia-release.jks\n' "$KS_PASS" "$KS_PASS" > android/key.properties
           fi
+      - name: Require release key
+        if: ${{ !inputs.debug_key }}
+        run: |
+          if [ ! -f android/key.properties ]; then
+            echo "::error::رازهای KEYSTORE_BASE64 و KEYSTORE_PASSWORD تنظیم نشده‌اند. برای نسخه‌ی آزمایشی گزینه‌ی debug_key را بزنید."
+            exit 1
+          fi
       - name: Patch Android project (permissions, signing, R8)
         env:
           LAN_SYNC: ${{ inputs.lan_sync }}
@@ -58,12 +69,13 @@ jobs:
                   '<queries><intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>\n    '
                   '<uses-feature android:name="android.hardware.camera" android:required="false"/>\n    ')
           lan = os.environ.get('LAN_SYNC', '') == 'true'
-          perm += '<uses-permission android:name="android.permission.INTERNET"/>\n    '
           if 'xmlns:tools' not in s:
               s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
           s = s[:s.index('<application')] + perm + s[s.index('<application'):]
           s = re.sub(r'android:label="[^"]*"', 'android:label="آسیا - قیمت و انبار"', s, count=1)
           if lan:
+              perm_net = '<uses-permission android:name="android.permission.INTERNET"/>\n    '
+              s = s[:s.index('<application')] + perm_net + s[s.index('<application'):]
               s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
               print('LAN sync build: INTERNET permission added')
           open(m, 'w', encoding='utf-8').write(s)
@@ -143,12 +155,10 @@ jobs:
                   break
           PYEOF
       - name: Patch Android for notifications (desugaring, compileSdk, receivers)
-        continue-on-error: true
         run: |
           python3 - <<'PYEOF'
-          import os, re, shutil
+          import os, re
           m = 'android/app/src/main/AndroidManifest.xml'
-          shutil.copyfile(m, m + '.orig')
           s = open(m, encoding='utf-8').read()
           boot = ('<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    '
                   '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    ')
@@ -168,7 +178,6 @@ jobs:
           for f, kts in (('android/app/build.gradle.kts', True), ('android/app/build.gradle', False)):
               if not os.path.exists(f):
                   continue
-              shutil.copyfile(f, f + '.orig')
               t = open(f, encoding='utf-8').read()
               if kts:
                   t = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 37', t, count=1)
@@ -184,39 +193,19 @@ jobs:
               print('notifications patch applied to', f)
               break
           PYEOF
+      - name: Download Persian fonts (OFL)
+        run: |
+          mkdir -p assets/fonts
+          curl -fsSL --retry 3 -o assets/fonts/Vazirmatn.ttf "https://github.com/google/fonts/raw/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o assets/fonts/NotoNaskh.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o assets/fonts/Markazi.ttf "https://github.com/google/fonts/raw/main/ofl/markazitext/MarkaziText%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o assets/fonts/Lalezar.ttf "https://github.com/google/fonts/raw/main/ofl/lalezar/Lalezar-Regular.ttf"
       - run: flutter pub get
       - name: تست خودکار فاکتور، موجودی و همگام‌سازی (اگر رد شود ساخت متوقف می‌شود)
         run: dart run test/run_tests.dart
       - run: dart run flutter_launcher_icons
       - name: Build APK (v1.9.1)
-        id: build16
-        continue-on-error: true
         run: flutter build apk --release --build-name=1.9.1 --build-number=$(( $(date +%s) / 60 )) --target-platform android-arm,android-arm64 --no-shrink
-      - name: Build APK (v1.9.1 without notifications, if full v1.9.1 failed)
-        id: build16lite
-        if: steps.build16.outcome == 'failure'
-        continue-on-error: true
-        run: |
-          cp fallback/notify_stub.dart lib/notify.dart
-          cp fallback/pubspec_lite.yaml pubspec.yaml
-          for f in android/app/src/main/AndroidManifest.xml android/app/build.gradle.kts android/app/build.gradle; do
-            if [ -f "$f.orig" ]; then cp "$f.orig" "$f"; fi
-          done
-          flutter pub get
-          flutter build apk --release --build-name=1.9.1 --build-number=$(( $(date +%s) / 60 )) --target-platform android-arm,android-arm64 --no-shrink
-          echo "⚠️ نسخه‌ی ۱.۷.۰ کامل ساخته نشد؛ نسخه‌ی ۱.۷.۰ بدون اعلان روی گوشی ساخته شد. لاگ مرحله‌ی Build APK (v1.9.1) را بفرستید." >> "$GITHUB_STEP_SUMMARY"
-      - name: Build APK (fallback v1.5.0 if v1.9.1 failed)
-        if: steps.build16.outcome == 'failure' && steps.build16lite.outcome == 'failure'
-        run: |
-          cp fallback/main.dart lib/main.dart
-          cp fallback/notify_stub.dart lib/notify.dart
-          cp fallback/pubspec_lite.yaml pubspec.yaml
-          for f in android/app/src/main/AndroidManifest.xml android/app/build.gradle.kts android/app/build.gradle; do
-            if [ -f "$f.orig" ]; then cp "$f.orig" "$f"; fi
-          done
-          flutter pub get
-          flutter build apk --release --build-name=1.5.0 --build-number=$(( $(date +%s) / 60 )) --target-platform android-arm,android-arm64 --no-shrink
-          echo "⚠️ نسخه‌ی ۱.۷.۰ ساخته نشد و نسخه‌ی قبلی (۱.۵.۰) ساخته شد. لاگ مراحل Build APK (v1.9.1) را برای پشتیبانی بفرستید." >> "$GITHUB_STEP_SUMMARY"
       - name: Show APK info (version, signature, permissions)
         continue-on-error: true
         run: |
