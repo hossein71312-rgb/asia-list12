@@ -1,7 +1,6 @@
 // v1.9: one-tap backup to send out of the phone, stock forecast page, "new product" flag for the Rubika bot catalog.
 import 'dart:convert';
 import 'dart:io';
-import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -13,32 +12,7 @@ import 'sync.dart';
 /// Makes a backup zip and opens the share sheet (Rubika, Bale, Telegram, e-mail, ...).
 Future<void> backupNow(BuildContext c) async {
   try {
-    final ar = Archive();
-    for (final n in dataFiles) {
-      final f = fData(n);
-      if (await f.exists()) {
-        final b = await f.readAsBytes();
-        ar.addFile(ArchiveFile(n, b.length, b));
-      }
-    }
-    final ph = Directory('${docDir.path}/photos');
-    if (await ph.exists()) {
-      for (final e in ph.listSync()) {
-        if (e is File) {
-          final b = await e.readAsBytes();
-          ar.addFile(ArchiveFile('photos/${e.uri.pathSegments.last}', b.length, b));
-        }
-      }
-    }
-    final data = ZipEncoder().encode(ar);
-    if (data == null) return;
-    final tmp = await getTemporaryDirectory();
-    final j = Jalali.now();
-    final path = '${tmp.path}/asia-backup-${j.year}-${j.month}-${j.day}.zip';
-    await File(path).writeAsBytes(data);
-    st.lastBackup = DateTime.now().toIso8601String();
-    await saveSt();
-    await xShareFiles([XFile(path)], text: 'پشتیبان لیست قیمت');
+    await shareBackup(c);
   } catch (e, s) {
     logErr(e, s);
     if (c.mounted) snack(c, 'پشتیبان‌گیری انجام نشد');

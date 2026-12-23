@@ -1,6 +1,7 @@
 // Pure Dart (no Flutter). Merge engine for syncing the phone and Windows apps.
 // Stock is merged as per-device change counters (never as absolute numbers),
 // so sales made on both devices add up correctly.
+import 'secure.dart';
 import 'dart:convert';
 
 const syncCols = <String, String>{'p': 'products', 'c': 'customers', 'e': 'expenses', 's': 'suppliers', 'q': 'cheques'};
@@ -48,7 +49,7 @@ class SyncState {
 
   factory SyncState.create(String name, int salt) {
     final t = DateTime.now().microsecondsSinceEpoch;
-    return SyncState(self: 'd${t.toRadixString(36)}${(salt % 1296).toRadixString(36)}', name: name, code: (100000 + (t ~/ 7 + salt * 7919) % 900000).toString());
+    return SyncState(self: 'd${t.toRadixString(36)}${(salt % 1296).toRadixString(36)}', name: name, code: randomCode());
   }
 
   Map<String, dynamic> toJson() => {
@@ -66,7 +67,7 @@ class SyncState {
 
   factory SyncState.fromJson(dynamic j) {
     final m = _map(j);
-    final s = SyncState(self: '${m['self']}', name: '${m['name'] ?? ''}', code: '${m['code'] ?? '123456'}', lastIp: '${m['lastIp'] ?? ''}', last: '${m['last'] ?? ''}');
+    final s = SyncState(self: '${m['self']}', name: '${m['name'] ?? ''}', code: '${m['code'] ?? ''}'.length < 16 ? randomCode() : '${m['code']}', lastIp: '${m['lastIp'] ?? ''}', last: '${m['last'] ?? ''}');
     if (m['contrib'] is Map) (m['contrib'] as Map).forEach((k, v) => s.contrib['$k'] = Contrib.fromJson(v));
     if (m['seen'] is Map) (m['seen'] as Map).forEach((k, v) => s.seen['$k'] = _int(v));
     for (final e in {'fp': s.fp, 'mt': s.mt, 'tomb': s.tomb}.entries) {

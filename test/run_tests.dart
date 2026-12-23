@@ -3,6 +3,8 @@
 import 'dart:io';
 
 import '../lib/forecast.dart';
+import '../lib/journal.dart';
+import '../lib/secure.dart';
 import '../lib/logic.dart';
 import '../lib/sync_core.dart';
 import '../lib/voice.dart';
@@ -296,6 +298,26 @@ Future<void> main() async {
   check('تطبیق: نام دقیق اول', matchProducts('کابل شارژ', vl).map((p) => p.id).toList(), ['v2', 'v1']);
   check('تطبیق: بخشی از نام', matchProducts('باتری', vl).map((p) => p.id).toList(), ['v3']);
   check('تطبیق: پیدا نشد', matchProducts('ماوس', vl).length, 0);
+
+  // ---------- رمز و ذخیره‌ی یک‌جا ----------
+  final ph = await makePinHash('1234');
+  check('رمز درست', await checkPinHash('1234', ph), true);
+  check('رمز غلط', await checkPinHash('1235', ph), false);
+  final box = await sealFile('abc', [1, 2, 3]);
+  check('پشتیبان رمزدار باز می‌شود', await openSealedFile('abc', box), [1, 2, 3]);
+  var rejected = false;
+  try {
+    await openSealedFile('abd', box);
+  } catch (_) {
+    rejected = true;
+  }
+  check('رمز غلط پشتیبان رد می‌شود', rejected, true);
+  final tmp = await Directory.systemTemp.createTemp('asia');
+  await File('${tmp.path}/old.json').writeAsString('x');
+  await commitFiles(tmp.path, {'a.json': [49], 'b.json': [50]}, ['old.json']);
+  check('ذخیره‌ی یک‌جا', '${File('${tmp.path}/a.json').readAsStringSync()}${File('${tmp.path}/b.json').readAsStringSync()}', '12');
+  check('حذف در همان تراکنش', File('${tmp.path}/old.json').existsSync(), false);
+  await tmp.delete(recursive: true);
 
   // ---------- نتیجه ----------
   stdout.writeln('تست‌های موفق: $_pass');

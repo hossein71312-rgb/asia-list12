@@ -122,15 +122,17 @@ class _PurchaseState extends State<PurchasePage> {
       }
       if (changed) p.record();
     }
-    await saveDb();
     final s = sup;
     if (s != null) {
       final note = noteC.text.trim();
       final now = DateTime.now().toIso8601String();
       s.led.add({'d': now, 'a': t, 'n': note.isEmpty ? 'فاکتور خرید' : 'فاکتور خرید $note'});
       if (paid > 0) s.led.add({'d': now, 'a': -paid, 'n': 'پرداخت هنگام خرید'});
-      await saveSup();
     }
+    await tx(() async {
+      await saveDb();
+      await saveSup();
+    });
     if (!mounted) return;
     snack(context, 'فاکتور خرید ثبت شد؛ موجودی و قیمت‌ها به‌روز شد');
     Navigator.pop(context, true);

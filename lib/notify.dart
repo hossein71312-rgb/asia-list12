@@ -1,5 +1,5 @@
 // v1.6: local notifications for cheque due dates and weekly customer-debt reminder.
-// A stub with the same API lives in fallback/notify_stub.dart (used if this fails to build).
+// Local notifications for cheque due dates and debt reminders.
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;

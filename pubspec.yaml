@@ -15,7 +15,7 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.2
   archive: ^3.6.1
-  crypto: ^3.0.3
+  cryptography: ^2.7.0
   file_selector: ^1.0.3
   image: ^4.2.0
   flutter_local_notifications: ^23.0.4
@@ -26,6 +26,19 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.1
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn.ttf
+    - family: NotoNaskh
+      fonts:
+        - asset: assets/fonts/NotoNaskh.ttf
+    - family: Markazi
+      fonts:
+        - asset: assets/fonts/Markazi.ttf
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/Lalezar.ttf
   assets:
     - assets/logo.png
 flutter_launcher_icons:

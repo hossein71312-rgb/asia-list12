@@ -51,11 +51,16 @@ class Product {
 
 class Settings {
   String shop, phone, address, footer;
-  String? logo, lastBackup, pin;
+  String? logo, lastBackup, pin, pinLock;
+  int pinFails = 0, fontFamily = 0, textColor = 0;
   int low, nextNo, themeColor, themeMode, themeLook, themeDensity, textSize;
   Settings({this.shop = 'فروشگاه من', this.phone = '', this.address = '', this.footer = 'با تشکر از خرید شما', this.logo, this.lastBackup, this.pin, this.low = 3, this.nextNo = 1001, this.themeColor = 0, this.themeMode = 0, this.themeLook = 0, this.themeDensity = 1, this.textSize = 1});
-  Map<String, dynamic> toJson() => {'shop': shop, 'phone': phone, 'address': address, 'footer': footer, 'logo': logo, 'lastBackup': lastBackup, 'pin': pin, 'low': low, 'nextNo': nextNo, 'tc': themeColor, 'tm': themeMode, 'tl': themeLook, 'td': themeDensity, 'tz': textSize};
-  factory Settings.fromJson(Map<String, dynamic> j) => Settings(shop: j['shop'] ?? '', phone: j['phone'] ?? '', address: j['address'] ?? '', footer: j['footer'] ?? '', logo: j['logo'], lastBackup: j['lastBackup'], pin: j['pin'], low: j['low'] ?? 3, nextNo: j['nextNo'] ?? 1001, themeColor: j['tc'] ?? 0, themeMode: j['tm'] ?? 0, themeLook: j['tl'] ?? 0, themeDensity: j['td'] ?? 1, textSize: j['tz'] ?? 1);
+  Map<String, dynamic> toJson() => {'shop': shop, 'phone': phone, 'address': address, 'footer': footer, 'logo': logo, 'lastBackup': lastBackup, 'pin': pin, 'pinLock': pinLock, 'pinFails': pinFails, 'ff': fontFamily, 'fc': textColor, 'low': low, 'nextNo': nextNo, 'tc': themeColor, 'tm': themeMode, 'tl': themeLook, 'td': themeDensity, 'tz': textSize};
+  factory Settings.fromJson(Map<String, dynamic> j) => Settings(shop: j['shop'] ?? '', phone: j['phone'] ?? '', address: j['address'] ?? '', footer: j['footer'] ?? '', logo: j['logo'], lastBackup: j['lastBackup'], pin: j['pin'], low: j['low'] ?? 3, nextNo: j['nextNo'] ?? 1001, themeColor: j['tc'] ?? 0, themeMode: j['tm'] ?? 0, themeLook: j['tl'] ?? 0, themeDensity: j['td'] ?? 1, textSize: j['tz'] ?? 1)
+    ..pinLock = j['pinLock']
+    ..pinFails = j['pinFails'] ?? 0
+    ..fontFamily = j['ff'] ?? 0
+    ..textColor = j['fc'] ?? 0;
 }
 
 class Invoice {

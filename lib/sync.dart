@@ -77,13 +77,15 @@ Future<void> _syncWrite(SyncData d) async {
     if (v.no > mx) mx = v.no;
   }
   if (st.nextNo <= mx) st.nextNo = mx + 1;
-  await saveDb();
-  await saveInv();
-  await saveCust();
-  await saveExp();
-  await saveSup();
-  await saveChq();
-  await saveSt();
+  await tx(() async {
+    await saveDb();
+    await saveInv();
+    await saveCust();
+    await saveExp();
+    await saveSup();
+    await saveChq();
+    await saveSt();
+  });
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
 
@@ -106,6 +108,7 @@ Future<void> syncInit() async {
     await _syncSave(cur);
   } else {
     await e.note();
+    await _syncSave(cur); // اگر کد قدیمی با کد ۱۶ رقمی عوض شده، ماندگار شود
   }
 }
 

@@ -1,6 +1,6 @@
 [Setup]
 AppName=Asia Prices
-AppVersion=1.7.0
+AppVersion=1.9.1
 DefaultDirName={autopf}\AsiaPrices
 DefaultGroupName=Asia Prices
 OutputDir=Output
