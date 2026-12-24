@@ -339,6 +339,81 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
+  bool get cardView => st.cardView ?? Platform.isWindows;
+
+  /// عکس کالا در صفحه‌ی کامل؛ با دو انگشت یا چرخ ماوس بزرگ می‌شود.
+  void showPhoto(Product p) {
+    final f = p.photoFile;
+    if (f == null || !f.existsSync()) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text(p.name, overflow: TextOverflow.ellipsis)),
+          body: InteractiveViewer(minScale: 1, maxScale: 6, child: SizedBox.expand(child: Image.file(f, fit: BoxFit.contain))),
+        ),
+      ),
+    );
+  }
+
+  /// نمایش کارتی محصولات. تعداد ستون‌ها با عرض پنجره تغییر می‌کند.
+  Widget productGrid(List<Product> list, Widget head) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return CustomScrollView(slivers: [
+      SliverToBoxAdapter(child: head),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        sliver: SliverGrid(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 230, mainAxisExtent: 150 + 130 * scale, crossAxisSpacing: 8, mainAxisSpacing: 8),
+          delegate: SliverChildBuilderDelegate((_, i) => productCard(list[i]), childCount: list.length),
+        ),
+      ),
+    ]);
+  }
+
+  Widget productCard(Product p) {
+    final f = p.photoFile;
+    final isSel = sel.contains(p.id);
+    final nm = p.name.trim();
+    final days = DateTime.now().difference(p.updated).inDays;
+    void toggle() => setState(() => sel.contains(p.id) ? sel.remove(p.id) : sel.add(p.id));
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      color: isSel ? cBrandSoft : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: isSel ? (darkUi ? purple : brand) : cLine, width: isSel ? 1.5 : 1)),
+      child: InkWell(
+        onTap: () => sel.isNotEmpty ? toggle() : showQuick(p),
+        onLongPress: toggle,
+        onSecondaryTap: toggle, // کلیک راست: انتخاب
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: (f != null && f.existsSync())
+                ? GestureDetector(onTap: () => sel.isNotEmpty ? toggle() : showPhoto(p), child: Image.file(f, fit: BoxFit.contain, cacheWidth: 400))
+                : Container(alignment: Alignment.center, color: cBrandSoft, child: Text(nm.isEmpty ? '؟' : nm.substring(0, 1), style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: darkUi ? purple : brand))),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Tooltip(message: p.name, child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: cText))),
+              const SizedBox(height: 4),
+              Text('${money(p.sell)} تومان', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: darkUi ? purple : cBrandDeep)),
+              const SizedBox(height: 4),
+              Row(children: [
+                Icon(Icons.circle, size: 8, color: ageColor(p)),
+                const SizedBox(width: 6),
+                Expanded(child: Text(days == 0 ? 'امروز' : '${fa('$days')} روز پیش', maxLines: 1, style: TextStyle(fontSize: 11, color: cSub))),
+                Text('موجودی: ${fa('${p.qty}')}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.low ? const Color(0xFFE11D48) : cSub)),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = _homeBody(context);
@@ -455,6 +530,15 @@ class _HomeState extends State<Home> {
         SizedBox(
           height: 44,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            ActionChip(
+              avatar: Icon(cardView ? Icons.view_list : Icons.grid_view, size: 18),
+              label: Text(cardView ? 'نمایش لیستی' : 'نمایش کارتی'),
+              onPressed: () async {
+                setState(() => st.cardView = !cardView);
+                await saveSt();
+              },
+            ),
+            const SizedBox(width: 6),
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => sort = v),
               itemBuilder: (_) => [for (final e in sorts.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
@@ -468,7 +552,7 @@ class _HomeState extends State<Home> {
           ]),
         ),
         Expanded(
-          child: ListView.builder(
+          child: cardView ? productGrid(list, header()) : ListView.builder(
             padding: const EdgeInsets.only(bottom: 12),
             itemCount: list.length + 1,
             itemBuilder: (_, i) {
@@ -491,7 +575,7 @@ class _HomeState extends State<Home> {
                         width: 52,
                         height: 52,
                         child: (f != null && f.existsSync())
-                            ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(f, fit: BoxFit.cover, cacheWidth: 160))
+                            ? GestureDetector(onTap: () => sel.isNotEmpty ? setState(() => sel.contains(p.id) ? sel.remove(p.id) : sel.add(p.id)) : showPhoto(p), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(f, fit: BoxFit.cover, cacheWidth: 160)))
                             : Container(alignment: Alignment.center, decoration: BoxDecoration(color: cBrandSoft, borderRadius: BorderRadius.circular(12)), child: Text(nm.isEmpty ? '؟' : nm.substring(0, 1), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: darkUi ? purple : brand))),
                       ),
                       const SizedBox(width: 12),
