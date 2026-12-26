@@ -122,14 +122,14 @@ class _BulkState extends State<BulkPricePage> {
 }
 
 /// کاتالوگ PDF: کد، محصول، ویژگی، قیمت و عکس؛ هر دسته جدا و هر صفحه ۶ کالا.
-class CatalogPage extends StatefulWidget {
+class PhotoCatalogPage extends StatefulWidget {
   final List<Product> list;
-  const CatalogPage(this.list, {super.key});
+  const PhotoCatalogPage(this.list, {super.key});
   @override
-  State<CatalogPage> createState() => _CatalogState();
+  State<PhotoCatalogPage> createState() => _PhotoCatalogState();
 }
 
-class _CatalogState extends State<CatalogPage> {
+class _PhotoCatalogState extends State<PhotoCatalogPage> {
   static const purple6 = Color(0xFF6B2FA0);
   final key = GlobalKey();
   int page = 0;
