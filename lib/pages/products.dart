@@ -128,6 +128,8 @@ class _EditPageState extends State<EditPage> {
   late final sell2C = TextEditingController(text: widget.product == null || widget.product!.sell2 == 0 ? '' : fa('${widget.product!.sell2}'));
   late final qtyC = TextEditingController(text: fa('${widget.product?.qty ?? 0}'));
   late final catC = TextEditingController(text: widget.product?.cat ?? '');
+  late final noteC = TextEditingController(text: widget.product?.note ?? '');
+  late final warC = TextEditingController(text: (widget.product?.warranty ?? 0) == 0 ? '' : fa('${widget.product!.warranty}'));
   String? photo;
 
   @override
@@ -168,7 +170,7 @@ class _EditPageState extends State<EditPage> {
     final isNew = p == null;
     final changed = isNew || p.sell != sell || p.buy != buy;
     p ??= Product(id: '${DateTime.now().millisecondsSinceEpoch}');
-    p..name = name..code = en(codeC.text).trim()..barcode = barC.text.trim()..buy = buy..sell = sell..sell2 = pInt(sell2C.text)..qty = pInt(qtyC.text)..cat = catC.text.trim()..profit = pDbl(profC.text)..photo = photo;
+    p..name = name..code = en(codeC.text).trim()..barcode = barC.text.trim()..buy = buy..sell = sell..sell2 = pInt(sell2C.text)..qty = pInt(qtyC.text)..cat = catC.text.trim()..profit = pDbl(profC.text)..photo = photo..note = noteC.text.trim()..warranty = pInt(warC.text);
     if (changed) p.record();
     if (isNew) items.add(p);
     await saveDb();
@@ -232,6 +234,10 @@ class _EditPageState extends State<EditPage> {
         const SizedBox(height: 12),
         TextField(controller: qtyC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'موجودی (تعداد)', border: bd, filled: true, fillColor: cFill)),
         const SizedBox(height: 12),
+        TextField(controller: noteC, maxLines: 2, decoration: InputDecoration(labelText: 'ویژگی (در کاتالوگ می‌آید)', border: bd, filled: true, fillColor: cFill)),
+        const SizedBox(height: 10),
+        TextField(controller: warC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'گارانتی (ماه)', border: bd, filled: true, fillColor: cFill)),
+        const SizedBox(height: 10),
         TextField(controller: catC, decoration: InputDecoration(labelText: 'دسته‌بندی (اختیاری)', border: bd, filled: true, fillColor: cFill)),
         Wrap(spacing: 6, children: [for (final c in items.map((p) => p.cat).where((c) => c.isNotEmpty).toSet()) ActionChip(label: Text(c), onPressed: () => setState(() => catC.text = c))]),
         const SizedBox(height: 16),

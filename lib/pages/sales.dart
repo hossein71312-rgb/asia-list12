@@ -35,7 +35,7 @@ class _SaleState extends State<SalePage> {
     final e = widget.edit;
     if (e != null) {
       for (final l in e.lines) {
-        lines.add({'id': l['id'], 'name': l['name'], 'q': l['q'], 'p': l['p'], 'b': l['b'] ?? 0});
+        lines.add({'id': l['id'], 'name': l['name'], 'q': l['q'], 'p': l['p'], 'b': l['b'] ?? 0, 'w': l['w'] ?? 0});
       }
       custC.text = e.customer;
       phoneC.text = e.phone;
@@ -73,7 +73,7 @@ class _SaleState extends State<SalePage> {
     if (i >= 0) {
       lines[i]['q'] = (lines[i]['q'] as int) + 1;
     } else {
-      lines.add({'id': p.id, 'name': p.name, 'q': 1, 'p': priceOf(p), 'b': p.buy});
+      lines.add({'id': p.id, 'name': p.name, 'q': 1, 'p': priceOf(p), 'b': p.buy, 'w': p.warranty});
     }
     setState(() {});
   }

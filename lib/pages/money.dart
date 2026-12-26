@@ -245,7 +245,7 @@ class _QuickState extends State<QuickSalePage> {
     if (i >= 0) {
       lines[i]['q'] = (lines[i]['q'] as int) + 1;
     } else {
-      lines.add({'id': p.id, 'name': p.name, 'q': 1, 'p': p.sell, 'b': p.buy});
+      lines.add({'id': p.id, 'name': p.name, 'q': 1, 'p': p.sell, 'b': p.buy, 'w': p.warranty});
     }
     setState(() {});
   }

@@ -11,6 +11,12 @@ class _HomeState extends State<Home> {
   String q = '';
   final searchC = TextEditingController();
   final searchF = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => remindBackup());
+  }
   final sel = <String>{};
 
   String sort = 'name';
@@ -339,6 +345,16 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
+  /// روی گوشی روزی یک‌بار، وقتی برنامه باز می‌شود، پشتیبان بیرون از برنامه پیشنهاد می‌شود.
+  Future<void> remindBackup() async {
+    if (!Platform.isAndroid || items.isEmpty) return;
+    final last = DateTime.tryParse(st.lastBackup ?? '');
+    if (last != null && DateTime.now().difference(last).inHours < 24) return;
+    if (await confirmDlg(context, 'امروز پشتیبان نگرفته‌اید. فایل را در تلگرام یا جای امن دیگری نگه دارید.', 'گرفتن پشتیبان') && mounted) {
+      await guard(context, () => shareBackup(context));
+    }
+  }
+
   bool get cardView => st.cardView ?? Platform.isWindows;
 
   /// عکس کالا در صفحه‌ی کامل؛ با دو انگشت یا چرخ ماوس بزرگ می‌شود.
@@ -536,6 +552,17 @@ class _HomeState extends State<Home> {
               onPressed: () async {
                 setState(() => st.cardView = !cardView);
                 await saveSt();
+              },
+            ),
+            const SizedBox(width: 6),
+            ActionChip(label: const Text('گارانتی'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WarrantyPage()))),
+            const SizedBox(width: 6),
+            ActionChip(
+              label: const Text('قیمت گروهی'),
+              onPressed: () async {
+                final chosen = sel.isEmpty ? items : [for (final p in items) if (sel.contains(p.id)) p];
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => BulkPricePage(chosen)));
+                if (mounted) setState(() {});
               },
             ),
             const SizedBox(width: 6),

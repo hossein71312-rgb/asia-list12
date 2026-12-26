@@ -67,7 +67,9 @@ class _PLState extends State<PriceListPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('لیست قیمت')),
+        appBar: AppBar(title: const Text('لیست قیمت'), actions: [
+          TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CatalogPage(sorted))), icon: const Icon(Icons.photo_library, color: Colors.white), label: const Text('کاتالوگ عکس‌دار', style: TextStyle(color: Colors.white))),
+        ]),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
