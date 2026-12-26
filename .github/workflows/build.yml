@@ -73,9 +73,9 @@ jobs:
               s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
           s = s[:s.index('<application')] + perm + s[s.index('<application'):]
           s = re.sub(r'android:label="[^"]*"', 'android:label="آسیا - قیمت و انبار"', s, count=1)
+          perm_net = '<uses-permission android:name="android.permission.INTERNET"/>\n    '
+          s = s[:s.index('<application')] + perm_net + s[s.index('<application'):]
           if lan:
-              perm_net = '<uses-permission android:name="android.permission.INTERNET"/>\n    '
-              s = s[:s.index('<application')] + perm_net + s[s.index('<application'):]
               s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
               print('LAN sync build: INTERNET permission added')
           open(m, 'w', encoding='utf-8').write(s)
@@ -228,7 +228,7 @@ jobs:
               echo "- ✅ امضا: کلید اختصاصی"
             fi
             if grep -q "INTERNET" perms.txt; then
-              echo "- ⚠️ مجوز اینترنت در APK هست (با متن حریم خصوصی نمی‌خواند)"
+              echo "- ⚠️ مجوز اینترنت در APK هست (برای ارسال خودکار)"
             else
               echo "- ✅ مجوز اینترنت در APK نیست"
             fi
