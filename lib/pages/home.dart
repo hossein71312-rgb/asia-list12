@@ -15,7 +15,10 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => remindBackup());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Poster.start();
+      remindBackup();
+    });
   }
   final sel = <String>{};
 
@@ -554,6 +557,8 @@ class _HomeState extends State<Home> {
                 await saveSt();
               },
             ),
+            const SizedBox(width: 6),
+            ActionChip(label: const Text('ارسال خودکار'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosterPage()))),
             const SizedBox(width: 6),
             ActionChip(label: const Text('گارانتی'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WarrantyPage()))),
             const SizedBox(width: 6),
