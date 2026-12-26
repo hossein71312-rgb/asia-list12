@@ -28,6 +28,8 @@ double pDbl(String s) => double.tryParse(en(s).replaceAll('٫', '.').replaceAll(
 
 class Product {
   String id, name, code, barcode, cat;
+  String note = ''; // ویژگی
+  int warranty = 0; // ماه
   int buy, sell, sell2, qty;
   double profit;
   String? photo;
@@ -36,11 +38,13 @@ class Product {
   Product({required this.id, this.name = '', this.code = '', this.barcode = '', this.cat = '', this.buy = 0, this.sell = 0, this.sell2 = 0, this.qty = 0, this.profit = 20, this.photo, DateTime? updated, List<Map<String, dynamic>>? hist})
       : updated = updated ?? DateTime.now(),
         hist = hist ?? [];
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'code': code, 'barcode': barcode, 'cat': cat, 'buy': buy, 'sell': sell, 'sell2': sell2, 'qty': qty, 'profit': profit, 'photo': photo, 'updated': updated.toIso8601String(), 'hist': hist};
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'code': code, 'barcode': barcode, 'cat': cat, 'buy': buy, 'sell': sell, 'sell2': sell2, 'qty': qty, 'profit': profit, 'photo': photo, 'updated': updated.toIso8601String(), 'hist': hist, 'note': note, 'wm': warranty};
   factory Product.fromJson(Map<String, dynamic> j) => Product(
         id: j['id'], name: j['name'] ?? '', code: j['code'] ?? '', barcode: j['barcode'] ?? '', cat: j['cat'] ?? '',
         buy: j['buy'] ?? 0, sell: j['sell'] ?? 0, sell2: j['sell2'] ?? 0, qty: j['qty'] ?? 0, profit: (j['profit'] ?? 20).toDouble(), photo: j['photo'],
-        updated: DateTime.tryParse(j['updated'] ?? ''), hist: List<Map<String, dynamic>>.from((j['hist'] ?? []).map((e) => Map<String, dynamic>.from(e))));
+        updated: DateTime.tryParse(j['updated'] ?? ''), hist: List<Map<String, dynamic>>.from((j['hist'] ?? []).map((e) => Map<String, dynamic>.from(e))))
+        ..note = j['note'] ?? ''
+        ..warranty = j['wm'] ?? 0;
   void record() {
     updated = DateTime.now();
     hist.add({'d': updated.toIso8601String(), 's': sell, 'b': buy});

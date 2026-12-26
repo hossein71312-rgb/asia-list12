@@ -40,6 +40,7 @@ part 'pages/money.dart';
 part 'pages/customers.dart';
 part 'pages/excel_analysis.dart';
 part 'pages/lock.dart';
+part 'pages/extras.dart';
 
 class Pal {
   final String name;
