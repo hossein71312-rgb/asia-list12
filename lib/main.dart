@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -41,6 +42,7 @@ part 'pages/customers.dart';
 part 'pages/excel_analysis.dart';
 part 'pages/lock.dart';
 part 'pages/extras.dart';
+part 'pages/poster.dart';
 
 class Pal {
   final String name;

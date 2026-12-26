@@ -107,3 +107,13 @@ Future<void> notifyRefresh() async {
   }
   _busy = false;
 }
+
+/// ارسال خودکار ناموفق بود (روی ویندوز اعلان‌ها راه‌اندازی نمی‌شوند).
+Future<void> notifyOffline() async {
+  if (!_ready) return;
+  try {
+    await _np.show(id: 2, title: 'پست ارسال نشد', body: 'اینترنت (و برای تلگرام فیلترشکن) را روشن کنید و برنامه را باز نگه دارید.', notificationDetails: _det);
+  } catch (e, s) {
+    logErr(e, s);
+  }
+}
