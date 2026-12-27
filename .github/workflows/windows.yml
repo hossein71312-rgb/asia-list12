@@ -11,7 +11,7 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.50.0'
-      - run: flutter create --platforms windows --org ir.asia --project-name asia_prices .
+      - run: flutter create --platforms windows,android --org ir.asia --project-name asia_prices .
       - name: Persian window title
         shell: python
         run: |
