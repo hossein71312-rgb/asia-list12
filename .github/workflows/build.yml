@@ -72,7 +72,7 @@ jobs:
           if 'xmlns:tools' not in s:
               s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
           s = s[:s.index('<application')] + perm + s[s.index('<application'):]
-          s = re.sub(r'android:label="[^"]*"', 'android:label="آسیا - قیمت و انبار"', s, count=1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="حسابداری آسیا"', s, count=1)
           perm_net = '<uses-permission android:name="android.permission.INTERNET"/>\n    '
           s = s[:s.index('<application')] + perm_net + s[s.index('<application'):]
           if lan:
@@ -204,8 +204,8 @@ jobs:
       - name: تست خودکار فاکتور، موجودی و همگام‌سازی (اگر رد شود ساخت متوقف می‌شود)
         run: dart run test/run_tests.dart
       - run: dart run flutter_launcher_icons
-      - name: Build APK (v1.9.1)
-        run: flutter build apk --release --build-name=1.9.1 --build-number=$(( $(date +%s) / 60 )) --target-platform android-arm,android-arm64 --no-shrink
+      - name: Build APK (v1.9.2)
+        run: flutter build apk --release --build-name=1.9.2 --build-number=$(( $(date +%s) / 60 )) --target-platform android-arm,android-arm64 --no-shrink
       - name: Show APK info (version, signature, permissions)
         continue-on-error: true
         run: |

@@ -1,0 +1,46 @@
+name: Build Windows
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+      - run: flutter create --platforms windows --org ir.asia --project-name asia_prices .
+      - name: Persian window title
+        shell: python
+        run: |
+          p = 'windows/runner/main.cpp'
+          s = open(p, encoding='utf-8').read()
+          title = ''.join('\\u%04x' % ord(c) if ord(c) > 127 else c for c in 'حسابداری آسیا')
+          assert 'L"asia_prices"' in s, 'window title not found'
+          open(p, 'w', encoding='utf-8').write(s.replace('L"asia_prices"', 'L"' + title + '"'))
+      - name: Download Persian fonts (OFL)
+        shell: bash
+        run: |
+          mkdir -p assets/fonts
+          base=https://github.com/google/fonts/raw/main/ofl
+          curl -fsSL --retry 3 -o assets/fonts/Vazirmatn.ttf "$base/vazirmatn/Vazirmatn%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o assets/fonts/NotoNaskh.ttf "$base/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o assets/fonts/Markazi.ttf "$base/markazitext/MarkaziText%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o assets/fonts/Lalezar.ttf "$base/lalezar/Lalezar-Regular.ttf"
+      - run: flutter pub get
+      - run: dart run test/run_tests.dart
+      - run: dart run flutter_launcher_icons
+      - run: flutter build windows --release
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asia-windows-setup
+          path: Output/AsiaSetup.exe
