@@ -1,8 +1,9 @@
-[Setup]
-AppName=Asia Prices
-AppVersion=1.9.1
+﻿[Setup]
+AppId=Asia Prices
+AppName=حسابداری آسیا
+AppVersion=1.9.2
 DefaultDirName={autopf}\AsiaPrices
-DefaultGroupName=Asia Prices
+DefaultGroupName=حسابداری آسیا
 OutputDir=Output
 OutputBaseFilename=AsiaSetup
 Compression=lzma
@@ -12,8 +13,8 @@ SolidCompression=yes
 Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\Asia Prices"; Filename: "{app}\asia_prices.exe"
-Name: "{autodesktop}\Asia Prices"; Filename: "{app}\asia_prices.exe"
+Name: "{group}\حسابداری آسیا"; Filename: "{app}\asia_prices.exe"
+Name: "{autodesktop}\حسابداری آسیا"; Filename: "{app}\asia_prices.exe"
 
 [Run]
-Filename: "{app}\asia_prices.exe"; Description: "Run Asia Prices"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\asia_prices.exe"; Description: "اجرای حسابداری آسیا"; Flags: nowait postinstall skipifsilent

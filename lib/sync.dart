@@ -276,7 +276,7 @@ Future<String> syncExportFile() async {
   final tmp = await getTemporaryDirectory();
   final path = '${tmp.path}/$name';
   await File(path).writeAsBytes(z);
-  await Share.shareXFiles([XFile(path)], text: 'فایل همگام‌سازی آسیا');
+  await Share.shareXFiles([XFile(path)], text: 'فایل همگام‌سازی حسابداری آسیا');
   return 'فایل برای ارسال آماده شد.';
 }
 

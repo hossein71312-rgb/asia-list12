@@ -195,7 +195,7 @@ Future<void> setTheme() async {
   themeTick.value++;
   WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll());
 }
-const appVer = '1.9.1';
+const appVer = '1.9.2';
 String shamsi(DateTime d) {
   final j = Jalali.fromDateTime(d);
   return fa('${j.year}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}');
@@ -506,7 +506,7 @@ class App extends StatelessWidget {
         builder: (_, __, ___) {
           applyTheme();
           return MaterialApp(
-            title: 'لیست قیمت آسیا',
+            title: 'حسابداری آسیا',
             debugShowCheckedModeBanner: false,
             scaffoldMessengerKey: rootMessenger,
             theme: buildTheme(),

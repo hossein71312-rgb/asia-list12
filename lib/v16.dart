@@ -1,11 +1,16 @@
 // v1.6: purchase invoice, suggested sell prices, customer catalog (PDF), notifications page.
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart' show Printing;
-import 'package:share_plus/share_plus.dart' show Share, XFile;
+import 'package:share_plus/share_plus.dart' show XFile;
 import 'main.dart';
 import 'notify.dart';
+import 'sync.dart';
 
 // ---------------------------------------------------------------- purchase invoice
 class _PLine {
@@ -274,10 +279,13 @@ class CatalogPage extends StatefulWidget {
 }
 
 class _CatalogState extends State<CatalogPage> {
-  static const perPage = 6, maxItems = 120;
+  static const perPage = 6;
   String? cat;
   bool onlyStock = true, onlyPhoto = false;
-  final keys = <GlobalKey>[];
+  final key = GlobalKey();
+  int cur = 0;
+  bool busy = false;
+  List<List<Product>> pages = [];
 
   List<Product> get filtered {
     final l = items.where((p) => p.sell > 0 && p.name.trim().isNotEmpty && (cat == null || p.cat == cat) && (!onlyStock || p.qty > 0) && (!onlyPhoto || (p.photoFile?.existsSync() ?? false))).toList();
@@ -285,25 +293,62 @@ class _CatalogState extends State<CatalogPage> {
     return l;
   }
 
-  Future<void> sharePdf(int n) async {
-    final b = await pdfOfKeys(keys.sublist(0, n));
-    await Printing.sharePdf(bytes: b, filename: 'catalog.pdf');
+  ImageProvider img(File f) => ResizeImage(FileImage(f), width: 400);
+
+  /// صفحه‌ها یکی‌یکی ساخته می‌شوند تا با هر تعداد کالا حافظه پر نشود.
+  Future<void> eachPage(Future<void> Function(int i, ui.Image shot) f) async {
+    if (busy) return;
+    final back = cur;
+    setState(() => busy = true);
+    try {
+      for (var i = 0; i < pages.length; i++) {
+        for (final p in pages[i]) {
+          final file = p.photoFile;
+          if (file != null && file.existsSync()) await precacheImage(img(file), context);
+        }
+        if (!mounted) throw Exception('ساخت کاتالوگ متوقف شد');
+        setState(() => cur = i);
+        await f(i, await capture(key));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          cur = back;
+          busy = false;
+        });
+      }
+    }
   }
 
-  Future<void> savePdf(int n) async {
-    final b = await pdfOfKeys(keys.sublist(0, n));
+  Future<Uint8List> buildPdf() async {
+    final doc = pw.Document();
+    await eachPage((i, shot) async {
+      final png = await pngOf(shot);
+      const w = 420.0;
+      final h = w * shot.height / shot.width;
+      doc.addPage(pw.Page(pageFormat: PdfPageFormat(w, h), margin: pw.EdgeInsets.zero, build: (_) => pw.Image(pw.MemoryImage(png), width: w, height: h, fit: pw.BoxFit.fill)));
+      shot.dispose();
+    });
+    return doc.save();
+  }
+
+  Future<void> sharePdf() async => xSharePdf(bytes: await buildPdf(), filename: 'catalog.pdf');
+
+  Future<void> savePdf() async {
+    final b = await buildPdf();
     await Printing.layoutPdf(onLayout: (_) async => b, name: 'catalog');
   }
 
-  Future<void> shareImgs(int n) async {
+  Future<void> shareImgs() async {
     final tmp = await getTemporaryDirectory();
     final files = <XFile>[];
-    for (var i = 0; i < n; i++) {
+    await eachPage((i, shot) async {
       final f = File('${tmp.path}/catalog-${i + 1}.png');
-      await f.writeAsBytes(await pngOf(await capture(keys[i])));
+      await f.writeAsBytes(await pngOf(shot));
       files.add(XFile(f.path));
-    }
-    await Share.shareXFiles(files);
+      shot.dispose();
+    });
+    await xShareFiles(files);
   }
 
   Widget cell(Product? p) {
@@ -317,7 +362,7 @@ class _CatalogState extends State<CatalogPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: (f != null && f.existsSync())
-                ? Image.file(f, fit: BoxFit.cover, cacheWidth: 400)
+                ? Image(image: img(f), fit: BoxFit.cover)
                 : Container(color: cBrandSoft, child: Icon(Icons.inventory_2_outlined, size: 40, color: brand)),
           ),
           Padding(
@@ -334,7 +379,7 @@ class _CatalogState extends State<CatalogPage> {
   }
 
   Widget page(List<Product> c, int i, int count) => RepaintBoundary(
-        key: keys[i],
+        key: key,
         child: AspectRatio(
           aspectRatio: 0.7,
           child: Material(
@@ -367,15 +412,14 @@ class _CatalogState extends State<CatalogPage> {
   @override
   Widget build(BuildContext context) {
     final all = filtered;
-    final shown = all.take(maxItems).toList();
-    final pages = <List<Product>>[for (var i = 0; i < shown.length; i += perPage) shown.sublist(i, i + perPage > shown.length ? shown.length : i + perPage)];
-    while (keys.length < pages.length) {
-      keys.add(GlobalKey());
-    }
+    pages = [for (var i = 0; i < all.length; i += perPage) all.sublist(i, i + perPage > all.length ? all.length : i + perPage)];
+    if (cur >= pages.length) cur = pages.isEmpty ? 0 : pages.length - 1;
     final cats = (items.map((p) => p.cat).where((c) => c.trim().isNotEmpty).toSet().toList())..sort();
     return Scaffold(
       appBar: AppBar(title: const Text('کاتالوگ مشتری')),
-      body: SingleChildScrollView(
+      body: AbsorbPointer(
+        absorbing: busy,
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (cats.isNotEmpty)
@@ -385,19 +429,28 @@ class _CatalogState extends State<CatalogPage> {
             ]),
           SwitchListTile(dense: true, value: onlyStock, onChanged: (v) => setState(() => onlyStock = v), title: const Text('فقط کالاهای موجود')),
           SwitchListTile(dense: true, value: onlyPhoto, onChanged: (v) => setState(() => onlyPhoto = v), title: const Text('فقط کالاهای دارای عکس')),
-          if (all.length > maxItems) Padding(padding: const EdgeInsets.all(6), child: Text('فقط ${fa('$maxItems')} کالای اول از ${fa('${all.length}')} کالا در کاتالوگ آمده؛ برای بقیه یک دسته را انتخاب کنید.', style: const TextStyle(color: Colors.orange))),
           if (pages.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('کالایی با این فیلتر نیست'))),
-          for (var i = 0; i < pages.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: page(pages[i], i, pages.length)),
+          if (pages.isNotEmpty) ...[
+            if (busy) LinearProgressIndicator(value: (cur + 1) / pages.length),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton(tooltip: 'صفحه‌ی قبل', icon: const Icon(Icons.arrow_back), onPressed: cur > 0 ? () => setState(() => cur--) : null),
+              Text('صفحه ${fa('${cur + 1}')} از ${fa('${pages.length}')} • ${fa('${all.length}')} کالا'),
+              IconButton(tooltip: 'صفحه‌ی بعد', icon: const Icon(Icons.arrow_forward), onPressed: cur < pages.length - 1 ? () => setState(() => cur++) : null),
+            ]),
+            page(pages[cur], cur, pages.length),
+            const SizedBox(height: 8),
+          ],
           if (pages.isNotEmpty)
             Row(children: [
-              Expanded(child: FilledButton.icon(onPressed: () => guard(context, () => sharePdf(pages.length)), icon: const Icon(Icons.share), label: const Text('ارسال PDF'))),
+              Expanded(child: FilledButton.icon(onPressed: () => guard(context, () => sharePdf()), icon: const Icon(Icons.share), label: const Text('ارسال PDF'))),
               const SizedBox(width: 6),
-              Expanded(child: FilledButton.tonalIcon(onPressed: () => guard(context, () => savePdf(pages.length)), icon: const Icon(Icons.picture_as_pdf), label: const Text('ذخیره / چاپ'))),
+              Expanded(child: FilledButton.tonalIcon(onPressed: () => guard(context, () => savePdf()), icon: const Icon(Icons.picture_as_pdf), label: const Text('ذخیره / چاپ'))),
               const SizedBox(width: 6),
-              Expanded(child: FilledButton.tonalIcon(onPressed: () => guard(context, () => shareImgs(pages.length)), icon: const Icon(Icons.image), label: const Text('عکس'))),
+              Expanded(child: FilledButton.tonalIcon(onPressed: () => guard(context, () => shareImgs()), icon: const Icon(Icons.image), label: const Text('عکس'))),
             ]),
           const SizedBox(height: 24),
         ]),
+      ),
       ),
     );
   }

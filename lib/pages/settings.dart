@@ -91,7 +91,7 @@ class _SettingsState extends State<SettingsPage> {
     final tmp = await getTemporaryDirectory();
     final out = File('${tmp.path}/asia-errors.txt');
     await out.writeAsString('asia_prices $appVer | ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n\n${await f.readAsString()}');
-    await xShareFiles([XFile(out.path)], text: 'گزارش خطای برنامه آسیا');
+    await xShareFiles([XFile(out.path)], text: 'گزارش خطای حسابداری آسیا');
   }
 
   Future<void> restore() async {

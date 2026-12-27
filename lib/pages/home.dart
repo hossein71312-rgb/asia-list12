@@ -238,7 +238,7 @@ class _HomeState extends State<Home> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('به برنامه‌ی آسیا خوش آمدید 👋', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text('به حسابداری آسیا خوش آمدید 👋', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
             const Text('۱) از منوی ☰ بخش «تنظیمات» نام و تلفن فروشگاه را بنویسید.\n۲) با «کالای جدید» یا «اسکن بارکد» کالاهایتان را ثبت کنید.\n۳) از «فروش جدید» یا «فروش سریع» اولین فاکتور را بزنید.', style: TextStyle(height: 1.7)),
             const SizedBox(height: 8),
@@ -301,6 +301,18 @@ class _HomeState extends State<Home> {
           dHead('ابزار'),
           dItem(Icons.smart_toy_outlined, 'دستیار', const AssistantPage()),
           dItem(Icons.menu_book_outlined, 'کاتالوگ', const CatalogPage()),
+          dItem(Icons.send_outlined, 'ارسال خودکار', const PosterPage()),
+          dItem(Icons.verified_user_outlined, 'گارانتی', const WarrantyPage()),
+          ListTile(
+            leading: const Icon(Icons.percent),
+            title: const Text('قیمت گروهی'),
+            onTap: () async {
+              Navigator.pop(context);
+              final chosen = sel.isEmpty ? items : [for (final p in items) if (sel.contains(p.id)) p];
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => BulkPricePage(chosen)));
+              if (mounted) setState(() {});
+            },
+          ),
           dItem(Icons.notifications_active_outlined, 'اعلان\u200cها', const NotifyPage()),
           dItem(Icons.sync, 'همگام‌سازی', const SyncPage()),
           dItem(Icons.settings, 'تنظیمات', const SettingsPage()),
@@ -512,7 +524,7 @@ class _HomeState extends State<Home> {
                 const SizedBox(width: 8),
                 Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(st.shop, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
-                  Text('قیمت و انبار', style: TextStyle(fontSize: 11, color: Colors.white.withAlpha(204), fontWeight: FontWeight.w500)),
+                  Text('حسابداری فروشگاه', style: TextStyle(fontSize: 11, color: Colors.white.withAlpha(204), fontWeight: FontWeight.w500)),
                 ])),
               ]),
         leading: sel.isEmpty
@@ -555,19 +567,6 @@ class _HomeState extends State<Home> {
               onPressed: () async {
                 setState(() => st.cardView = !cardView);
                 await saveSt();
-              },
-            ),
-            const SizedBox(width: 6),
-            ActionChip(label: const Text('ارسال خودکار'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosterPage()))),
-            const SizedBox(width: 6),
-            ActionChip(label: const Text('گارانتی'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WarrantyPage()))),
-            const SizedBox(width: 6),
-            ActionChip(
-              label: const Text('قیمت گروهی'),
-              onPressed: () async {
-                final chosen = sel.isEmpty ? items : [for (final p in items) if (sel.contains(p.id)) p];
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => BulkPricePage(chosen)));
-                if (mounted) setState(() {});
               },
             ),
             const SizedBox(width: 6),
