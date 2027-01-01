@@ -78,6 +78,8 @@ jobs:
           if lan:
               s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
               print('LAN sync build: INTERNET permission added')
+          # بازگردانی پشتیبانِ بزرگ روی گوشی‌های کم‌حافظه
+          s = s.replace('<application', '<application android:largeHeap="true"', 1)
           open(m, 'w', encoding='utf-8').write(s)
           print('manifest patched')
 
@@ -205,8 +207,15 @@ jobs:
           git clone -q https://github.com/dkaraush/tinyasr.git /tmp/tinyasr
           git -C /tmp/tinyasr checkout -q 388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454
           mkdir -p assets/stt
-          cp /tmp/tinyasr/models/fa.tzf.gz /tmp/tinyasr/models/silero_vad.onnx.gz assets/stt/
-          sed -i 's|^    - assets/logo.png$|    - assets/logo.png\n    - assets/stt/|' pubspec.yaml
+          # پسوند .gz را اندروید هنگام ساخت دستکاری می‌کند، پس با .bin ذخیره می‌شود
+          for f in fa.tzf silero_vad.onnx; do cp /tmp/tinyasr/models/$f.gz assets/stt/$f.bin; done
+          python3 - <<'PYEOF'
+          s = open('pubspec.yaml', encoding='utf-8').read()
+          if 'assets/stt/' not in s:
+              assert '- assets/logo.png' in s, 'assets list not found in pubspec.yaml'
+              s = s.replace('- assets/logo.png', '- assets/logo.png\n    - assets/stt/', 1)
+              open('pubspec.yaml', 'w', encoding='utf-8').write(s)
+          PYEOF
           rustup update stable --no-self-update
           rustup default stable
           rustup target add aarch64-linux-android armv7-linux-androideabi
@@ -227,6 +236,12 @@ jobs:
       - run: dart run flutter_launcher_icons
       - name: Build APK (v1.9.2)
         run: flutter build apk --release --build-name=1.9.2 --build-number=$(( $(date +%s) / 60 )) --target-platform android-arm,android-arm64 --no-shrink
+      - name: Check speech model is inside the APK
+        run: |
+          unzip -l build/app/outputs/flutter-apk/app-release.apk > apk.txt
+          for f in assets/stt/fa.tzf.bin assets/stt/silero_vad.onnx.bin arm64-v8a/libtinyasr.so armeabi-v7a/libtinyasr.so; do
+            grep -q "$f" apk.txt || { echo "::error::داخل APK نیست: $f"; exit 1; }
+          done
       - name: Show APK info (version, signature, permissions)
         continue-on-error: true
         run: |
