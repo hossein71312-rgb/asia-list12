@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'forecast.dart';
+import 'stt_test_page.dart';
 import 'main.dart';
 import 'trash.dart';
 import 'voice_ui.dart';
@@ -510,6 +511,7 @@ class _AssistantState extends State<AssistantPage> {
             setState(() => voiceOn = !voiceOn);
             if (!voiceOn) _stopSpeak();
           }),
+          if (Platform.isAndroid) IconButton(tooltip: 'آزمایش صدای آفلاین', icon: const Icon(Icons.science), onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SttTestPage()))),
           IconButton(tooltip: 'کلیدهای سرویس', icon: const Icon(Icons.key), onPressed: settings)]),
         body: SafeArea(child: Column(children: [
           Expanded(child: shown.isEmpty
