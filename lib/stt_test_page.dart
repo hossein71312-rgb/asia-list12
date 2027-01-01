@@ -33,7 +33,7 @@ class _SttTestState extends State<SttTestPage> {
     final dir = await getApplicationSupportDirectory();
     final out = File('${dir.path}/$name');
     if (!await out.exists()) {
-      final gz = await rootBundle.load('assets/stt/$name.gz');
+      final gz = await rootBundle.load('assets/stt/$name.bin');
       final tmp = File('${out.path}.tmp');
       await tmp.writeAsBytes(gzip.decode(gz.buffer.asUint8List(gz.offsetInBytes, gz.lengthInBytes)), flush: true);
       await tmp.rename(out.path);
