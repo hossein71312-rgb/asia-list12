@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'logic.dart';
+import 'match.dart';
 import 'stt_engine.dart';
 
 class SttTestPage extends StatefulWidget {
@@ -61,7 +63,9 @@ class _SttTestState extends State<SttTestPage> {
         final model = await _unpack('fa.tzf'), vad = await _unpack('silero_vad.onnx');
         final watch = Stopwatch()..start();
         final text = await _run(model, vad, pcm);
-        results.insert(0, '${text.isEmpty ? '(چیزی تشخیص داده نشد)' : text}\n${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} ثانیه');
+        final near = matchNames(text, [for (final p in items) p.name]);
+        final found = near.isEmpty ? 'کالایی پیدا نشد' : [for (var i = 0; i < near.length; i++) '${i + 1}) ${near[i]}'].join('\n');
+        results.insert(0, '${text.isEmpty ? '(چیزی تشخیص داده نشد)' : text}\n${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} ثانیه\n—— کالاهای نزدیک ——\n$found');
       }
     } catch (e) {
       recording = false;
