@@ -213,10 +213,11 @@ jobs:
           TC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android24-clang"
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TC/armv7a-linux-androideabi24-clang"
-          export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
           for pair in aarch64-linux-android:arm64-v8a armv7-linux-androideabi:armeabi-v7a; do
             target=${pair%:*}; abi=${pair#*:}
-            cargo rustc --manifest-path /tmp/tinyasr/Cargo.toml --release --features c-api --lib --crate-type cdylib --target $target
+            flags="-C link-arg=-Wl,-z,max-page-size=16384"
+            if [ "$abi" = "armeabi-v7a" ]; then flags="$flags -C target-feature=+neon"; fi
+            RUSTFLAGS="$flags" cargo rustc --manifest-path /tmp/tinyasr/Cargo.toml --release --features c-api --lib --crate-type cdylib --target $target
             mkdir -p android/app/src/main/jniLibs/$abi
             cp /tmp/tinyasr/target/$target/release/libtinyasr.so android/app/src/main/jniLibs/$abi/
           done
