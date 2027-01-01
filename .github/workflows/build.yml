@@ -200,6 +200,26 @@ jobs:
           curl -fsSL --retry 3 -o assets/fonts/NotoNaskh.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
           curl -fsSL --retry 3 -o assets/fonts/Markazi.ttf "https://github.com/google/fonts/raw/main/ofl/markazitext/MarkaziText%5Bwght%5D.ttf"
           curl -fsSL --retry 3 -o assets/fonts/Lalezar.ttf "https://github.com/google/fonts/raw/main/ofl/lalezar/Lalezar-Regular.ttf"
+      - name: Offline speech-to-text (TinyASR engine and Persian model)
+        run: |
+          git clone -q https://github.com/dkaraush/tinyasr.git /tmp/tinyasr
+          git -C /tmp/tinyasr checkout -q 388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454
+          mkdir -p assets/stt
+          cp /tmp/tinyasr/models/fa.tzf.gz /tmp/tinyasr/models/silero_vad.onnx.gz assets/stt/
+          sed -i 's|^    - assets/logo.png$|    - assets/logo.png\n    - assets/stt/|' pubspec.yaml
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          TC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android24-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TC/armv7a-linux-androideabi24-clang"
+          export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+          for pair in aarch64-linux-android:arm64-v8a armv7-linux-androideabi:armeabi-v7a; do
+            target=${pair%:*}; abi=${pair#*:}
+            cargo rustc --manifest-path /tmp/tinyasr/Cargo.toml --release --features c-api --lib --crate-type cdylib --target $target
+            mkdir -p android/app/src/main/jniLibs/$abi
+            cp /tmp/tinyasr/target/$target/release/libtinyasr.so android/app/src/main/jniLibs/$abi/
+          done
       - run: flutter pub get
       - name: تست خودکار فاکتور، موجودی و همگام‌سازی (اگر رد شود ساخت متوقف می‌شود)
         run: dart run test/run_tests.dart
