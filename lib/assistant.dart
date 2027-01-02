@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shamsi_date/shamsi_date.dart';
+import 'brain.dart';
 import 'forecast.dart';
+import 'match.dart';
 import 'stt_test_page.dart';
 import 'main.dart';
 import 'trash.dart';
@@ -403,6 +405,67 @@ Future<void> _stopSpeak() async {
   } catch (_) {}
 }
 
+/// دستیار آفلاین. اگر جمله را نفهمد null برمی‌گرداند تا (در صورت داشتن کلید) سرویس آنلاین جواب دهد.
+Future<String?> _offline(BuildContext c, String text) async {
+  final (intent, sure) = understand(text);
+  if (sure < 0.6 || intent == 'other') return null;
+  String m(Object? v) => '${money(v as int)} تومان';
+  final period = periodOf(text);
+  final label = const {'today': 'امروز', 'yesterday': 'دیروز', 'week': '۷ روز اخیر', 'month': 'این ماه', 'all': 'کل'}[period];
+  Map<String, dynamic> stats() => _period(_from(period, null), period == 'yesterday' ? _day(DateTime.now()) : null);
+  switch (intent) {
+    case 'sales':
+      final s = stats();
+      return 'فروش $label: ${m(s['sales'])}\nتعداد فاکتور: ${s['invoices']}';
+    case 'profit':
+      final s = stats();
+      return 'سود $label: ${m(s['profit'])}\nهزینه‌ها: ${m(s['expenses'])}\nسود خالص: ${m(s['netProfit'])}';
+    case 'spent':
+      return 'هزینه‌ی $label: ${m(stats()['expenses'])}';
+    case 'low':
+      final low = items.where((p) => p.low).toList()..sort((a, b) => a.qty.compareTo(b.qty));
+      if (low.isEmpty) return 'کالای کم‌موجودی ندارید.';
+      return '${low.length} کالا کم است:\n${low.take(20).map((p) => '• ${p.name}: ${p.qty}').join('\n')}';
+    case 'value':
+      return 'تعداد کالا: ${items.length}\nارزش موجودی (خرید): ${m(items.fold<int>(0, (s, p) => s + p.buy * p.qty))}\nارزش موجودی (فروش): ${m(items.fold<int>(0, (s, p) => s + p.sell * p.qty))}';
+    case 'debt':
+      final d = _snapshot()['customers'] as Map;
+      final top = (d['topDebtors'] as Map).entries.map((e) => '• ${e.key}: ${m(e.value)}').join('\n');
+      return 'کل طلب: ${m(d['totalDebt'])}\n$top';
+    case 'cheque':
+      final q = _snapshot()['cheques'] as Map;
+      return 'چک‌های دریافتی: ${m(q['pendingIncoming'])}\nچک‌های پرداختی: ${m(q['pendingOutgoing'])}\n${(q['dueIn7days'] as List).join('\n')}';
+  }
+  final s = slots(intent, text);
+  if (intent == 'expense') {
+    if (s.money == null) return 'مبلغ هزینه را هم بگویید.';
+    return _write(c, 'add_expense', {'amt': s.money, 'note': text});
+  }
+  final near = matchNames(s.name, [for (final p in items) p.name]);
+  final found = [for (final n in near) items.firstWhere((p) => p.name == n)];
+  if (found.isEmpty) return 'کالا را پیدا نکردم. اسمش را کامل‌تر بگویید.';
+  if (intent == 'price' || intent == 'qty') {
+    return found.map((p) => '• ${p.name}\n  فروش: ${m(p.sell)} | خرید: ${m(p.buy)} | موجودی: ${p.qty}').join('\n');
+  }
+  if ((intent == 'set_sell' || intent == 'set_buy') && s.money == null) return 'مبلغ را هم بگویید.';
+  if ((intent == 'add_qty' || intent == 'set_qty') && s.count == null) return 'تعداد را هم بگویید.';
+  // برای تغییر و حذف، کالا را خود کاربر انتخاب می‌کند.
+  final p = await showDialog<Product>(
+      context: c,
+      builder: (d) => SimpleDialog(title: const Text('کدام کالا؟'), children: [
+            for (final x in found) SimpleDialogOption(onPressed: () => Navigator.pop(d, x), child: Text('${x.name}\nموجودی: ${x.qty}')),
+          ]));
+  if (p == null || !c.mounted) return 'لغو شد؛ چیزی تغییر نکرد.';
+  if (intent == 'delete') return _write(c, 'delete_product', {'id': p.id});
+  return _write(c, 'update_product', {
+    'id': p.id,
+    if (intent == 'set_sell') 'sell': s.money,
+    if (intent == 'set_buy') 'buy': s.money,
+    if (intent == 'set_qty') 'qty': s.count,
+    if (intent == 'add_qty') 'qty': p.qty + s.count!,
+  });
+}
+
 class AssistantPage extends StatefulWidget {
   const AssistantPage({super.key, this.autoListen = false});
   final bool autoListen;
@@ -430,7 +493,9 @@ class _AssistantState extends State<AssistantPage> {
   }
 
   Future<void> mic() async {
-    final t = await listenOnce(context);
+    final t = Platform.isAndroid
+        ? await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const SttTestPage(pick: true)))
+        : await listenOnce(context);
     if (t == null || !mounted) return;
     await send(t); // مکالمه‌ی صوتی: بعد از شنیدن، خودکار ارسال می‌شود
   }
@@ -448,7 +513,12 @@ class _AssistantState extends State<AssistantPage> {
     var answer = 'به نتیجه نرسیدم؛ سؤال را ساده‌تر بپرسید.';
     var failed = false;
     try {
-      for (var step = 0; step < 8; step++) {
+      final local = await _offline(context, text);
+      if (!mounted) return;
+      if (local != null) answer = local;
+      if (local == null && (await _cfg()).entries.every((e) => !e.key.endsWith('Key') || '${e.value}'.isEmpty)) {
+        answer = 'متوجه نشدم. مثلاً بگویید «فروش امروز چنده» یا «قیمت کابل میکرو چنده».';
+      } else if (local == null) for (var step = 0; step < 8; step++) {
         final raw = await _ask(msgs);
         if (!mounted) return;
         Map? j;

@@ -11,7 +11,9 @@ import 'match.dart';
 import 'stt_engine.dart';
 
 class SttTestPage extends StatefulWidget {
-  const SttTestPage({super.key});
+  const SttTestPage({super.key, this.pick = false});
+  /// وقتی از میکروفون دستیار باز شود، متن را برمی‌گرداند.
+  final bool pick;
   @override
   State<SttTestPage> createState() => _SttTestState();
 }
@@ -63,6 +65,10 @@ class _SttTestState extends State<SttTestPage> {
         final model = await _unpack('fa.tzf'), vad = await _unpack('silero_vad.onnx');
         final watch = Stopwatch()..start();
         final text = await _run(model, vad, pcm);
+        if (widget.pick && text.isNotEmpty && mounted) {
+          Navigator.pop(context, text);
+          return;
+        }
         final near = matchNames(text, [for (final p in items) p.name]);
         final found = near.isEmpty ? 'کالایی پیدا نشد' : [for (var i = 0; i < near.length; i++) '${i + 1}) ${near[i]}'].join('\n');
         results.insert(0, '${text.isEmpty ? '(چیزی تشخیص داده نشد)' : text}\n${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} ثانیه\n—— کالاهای نزدیک ——\n$found');
@@ -79,7 +85,7 @@ class _SttTestState extends State<SttTestPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('آزمایش صدا به متن'), actions: [
+        appBar: AppBar(title: Text(widget.pick ? 'بگویید' : 'آزمایش صدا به متن'), actions: [
           IconButton(tooltip: 'کپی همه', icon: const Icon(Icons.copy), onPressed: () => Clipboard.setData(ClipboardData(text: results.join('\n\n')))),
         ]),
         body: SafeArea(
